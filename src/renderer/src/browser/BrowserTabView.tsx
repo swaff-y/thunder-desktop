@@ -2,6 +2,8 @@ import { memo, useEffect, useLayoutEffect } from 'react'
 import { useBrowserTabActions } from './BrowserTabsContext'
 import { useBrowserNav } from './useBrowserNav'
 import EmbeddedWebview from './EmbeddedWebview'
+import IafdPersonOverlay from './iafd/IafdPersonOverlay'
+import { useIafdPersonView } from './iafd/useIafdPersonView'
 import type { BrowserTab } from './useBrowserTabs'
 
 /**
@@ -17,7 +19,12 @@ import type { BrowserTab } from './useBrowserTabs'
 // Module-level so the identity is stable across the host's re-renders —
 // `EmbeddedWebview` explains what a fresh style object costs the webview
 // underneath.
-const VIEW_VISIBLE: React.CSSProperties = { display: 'flex', flex: 1, minWidth: 0 }
+const VIEW_VISIBLE: React.CSSProperties = {
+  display: 'flex',
+  flex: 1,
+  minWidth: 0,
+  position: 'relative'
+}
 const VIEW_HIDDEN: React.CSSProperties = { display: 'none' }
 
 interface BrowserTabViewProps {
@@ -34,7 +41,8 @@ interface BrowserTabViewProps {
 function BrowserTabView({ tab, active, browserVisible }: BrowserTabViewProps): React.JSX.Element {
   const { open, registerTab, unregisterTab } = useBrowserTabActions()
   const nav = useBrowserNav(tab.initialUrl, open)
-  const { setMuted } = nav
+  const { setMuted, loadURL } = nav
+  const iafd = useIafdPersonView(nav)
 
   // Before paint, not after: `BrowserPage` draws no chrome until the active
   // tab's nav is registered, and a passive effect would let the frame where
@@ -56,6 +64,7 @@ function BrowserTabView({ tab, active, browserVisible }: BrowserTabViewProps): R
   return (
     <div className="browser-tab-view" style={active ? VIEW_VISIBLE : VIEW_HIDDEN}>
       <EmbeddedWebview nav={nav} initialUrl={tab.initialUrl} visible={browserVisible} />
+      {iafd && <IafdPersonOverlay view={iafd} loadURL={loadURL} />}
     </div>
   )
 }

@@ -130,7 +130,6 @@ function PersonDetails({
           <ul className="iafd-pairings">
             {person.pairings.map((pairing, index) => (
               <li key={`${pairing.person ?? pairing.name}-${index}`}>
-                {pairing.headshot && <img src={pairing.headshot} alt="" />}
                 <div>
                   <IafdAnchor href={pairing.person} loadURL={loadURL}>
                     {pairing.name}
@@ -284,10 +283,6 @@ export default function IafdPersonOverlay({
           display: flex;
           gap: var(--space-sm);
           align-items: flex-start;
-        }
-        .iafd-pairings img {
-          width: 3rem;
-          border-radius: var(--radius-sm);
         }
         .iafd-pairings p {
           margin: 0;

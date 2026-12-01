@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   iafdCaptureScript,
+  iafdImageData,
   iafdMatchupsUrl,
   iafdPersonId,
   iafdUrl,
   parseIafdPerson
 } from '../iafdPerson'
 
+const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
 const PERSON_URL = 'https://www.iafd.com/person.rme/id=541e877d-798b-4274-a151-c9e5b360ee0b'
 
 function fixture(name: string): string {
@@ -68,12 +70,17 @@ describe('iafdUrl', () => {
 })
 
 describe('parseIafdPerson on the saved pages', () => {
-  const person = parseIafdPerson(fixture('person.html'), fixture('matchups.html'), PERSON_URL)
+  const person = parseIafdPerson(
+    fixture('person.html'),
+    fixture('matchups.html'),
+    PERSON_URL,
+    iafdImageData(JPEG)
+  )
 
   it('reads the name and headshot', () => {
     expect(person?.name).toBe('Jay Rock')
     expect(person?.headshot).toEqual({
-      src: 'https://www.iafd.com/graphics/headshots/jayrock_10_m_0485r69.jpg',
+      src: JPEG,
       caption: 'Photo Copyright/Courtesy of nubiles.net'
     })
   })
@@ -111,20 +118,43 @@ describe('parseIafdPerson on the saved pages', () => {
     expect(person?.pairings[0]).toEqual({
       name: 'Abby Lee Brazil',
       person: 'https://www.iafd.com/person.rme/id=9c0fbc56-0c12-4440-b297-7ef3a83b15a7',
-      headshot: 'https://www.iafd.com/graphics/headshots/abbyleebrazil_f_0517.jpg',
       aka: 'Camile (netvideogirls.com)'
     })
   })
 
   it('has no pairings when the matchups page was not fetched', () => {
-    expect(parseIafdPerson(fixture('person.html'), null, PERSON_URL)?.pairings).toEqual([])
+    expect(parseIafdPerson(fixture('person.html'), null, PERSON_URL, null)?.pairings).toEqual([])
+  })
+
+  it('has no headshot, and no caption, without image data', () => {
+    const bare = parseIafdPerson(fixture('person.html'), null, PERSON_URL, null)
+    expect(bare?.headshot).toBeNull()
+    expect(bare?.credits).toHaveLength(905)
   })
 })
 
 describe('parseIafdPerson on a changed page', () => {
   it('is null when the sections are gone', () => {
     const html = '<html><body><h1>Jay Rock</h1><div class="ad">buy</div></body></html>'
-    expect(parseIafdPerson(html, fixture('matchups.html'), PERSON_URL)).toBeNull()
+    expect(parseIafdPerson(html, fixture('matchups.html'), PERSON_URL, null)).toBeNull()
+  })
+})
+
+describe('iafdImageData', () => {
+  it('accepts a base64 jpeg data URL', () => {
+    expect(iafdImageData(JPEG)).toBe(JPEG)
+  })
+
+  it.each([
+    'https://www.iafd.com/graphics/headshots/a.jpg',
+    'data:text/html;base64,PHNjcmlwdD4=',
+    'data:image/svg+xml;base64,PHN2Zz4=',
+    'javascript:alert(1)',
+    'data:image/jpeg;base64,',
+    42,
+    null
+  ])('rejects %s', (raw) => {
+    expect(iafdImageData(raw)).toBeNull()
   })
 })
 
@@ -132,6 +162,8 @@ describe('iafdCaptureScript', () => {
   it('fetches the page and the matchups page for the id', () => {
     const script = iafdCaptureScript(iafdPersonId(PERSON_URL)!)
     expect(script).toContain('fetch(location.href)')
+    expect(script).toContain('Promise.all')
+    expect(script).toContain("document.querySelector('#headshot img')")
     expect(script).toContain(
       '"https://www.iafd.com/matchups.rme/id=541e877d-798b-4274-a151-c9e5b360ee0b"'
     )

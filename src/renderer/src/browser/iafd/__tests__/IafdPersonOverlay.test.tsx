@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import IafdPersonOverlay from '../IafdPersonOverlay'
-import type { IafdPerson, IafdUrl } from '../iafdPerson'
+import { iafdImageData, type IafdPerson, type IafdUrl } from '../iafdPerson'
 import type { IafdViewState } from '../useIafdPersonView'
 
 const TITLE_URL = 'https://www.iafd.com/title.rme/id=1111' as IafdUrl
@@ -14,10 +14,11 @@ function link(text: string, href: IafdUrl | null = null): { text: string; href: 
   return { text, href }
 }
 
+const HEADSHOT_DATA = 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
 const PERSON: IafdPerson = {
   name: 'Jay Rock',
   headshot: {
-    src: 'https://www.iafd.com/graphics/headshots/jay.jpg' as IafdUrl,
+    src: iafdImageData(HEADSHOT_DATA)!,
     caption: 'Courtesy of nubiles.net'
   },
   vitals: [
@@ -42,7 +43,7 @@ const PERSON: IafdPerson = {
       formats: link('')
     }
   ],
-  pairings: [{ name: 'Abby Lee Brazil', person: PARTNER_URL, headshot: null, aka: 'Camile' }]
+  pairings: [{ name: 'Abby Lee Brazil', person: PARTNER_URL, aka: 'Camile' }]
 }
 
 function ready(
@@ -56,10 +57,7 @@ describe('IafdPersonOverlay', () => {
     render(<IafdPersonOverlay view={ready()} loadURL={vi.fn()} />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Jay Rock' })).toBeVisible()
-    expect(screen.getByAltText('Photo of Jay Rock')).toHaveAttribute(
-      'src',
-      'https://www.iafd.com/graphics/headshots/jay.jpg'
-    )
+    expect(screen.getByAltText('Photo of Jay Rock')).toHaveAttribute('src', HEADSHOT_DATA)
     expect(screen.getByText('Courtesy of nubiles.net')).toBeVisible()
     expect(screen.getByText('Birthday').nextElementSibling).toHaveTextContent('No data')
     expect(screen.getByRole('table', { name: 'Performer credits' })).toBeVisible()

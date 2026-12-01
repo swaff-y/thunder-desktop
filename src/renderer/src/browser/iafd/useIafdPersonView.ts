@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { BrowserNav } from '../useBrowserNav'
-import { iafdCaptureScript, iafdPersonId, parseIafdPerson } from './iafdPerson'
-import type { IafdPerson, IafdPersonId } from './iafdPerson'
+import { iafdCaptureScript, iafdImageData, iafdPersonId, parseIafdPerson } from './iafdPerson'
+import type { IafdImageData, IafdPerson, IafdPersonId } from './iafdPerson'
 
 /**
  * TD-106: the state behind the filtered IAFD person page.
@@ -21,6 +21,7 @@ interface Capture {
   href: string
   person: string
   matchups: string | null
+  headshot: IafdImageData | null
 }
 
 /** Settled outcome for one person. `person` is null when the page fell back. */
@@ -32,16 +33,17 @@ interface Loaded {
 /** `executeJavaScript` hands back whatever the page produced, so check it. */
 function toCapture(value: unknown): Capture | null {
   if (typeof value !== 'object' || value === null) return null
-  const { href, person, matchups } = value as Record<string, unknown>
+  const { href, person, matchups, headshot } = value as Record<string, unknown>
   if (typeof href !== 'string' || typeof person !== 'string') return null
   if (matchups !== null && typeof matchups !== 'string') return null
-  return { href, person, matchups }
+  if (headshot !== null && typeof headshot !== 'string') return null
+  return { href, person, matchups, headshot: iafdImageData(headshot) }
 }
 
 function personFrom(value: unknown, requested: IafdPersonId): IafdPerson | null {
   const capture = toCapture(value)
   if (!capture || iafdPersonId(capture.href) !== requested) return null
-  return parseIafdPerson(capture.person, capture.matchups, capture.href)
+  return parseIafdPerson(capture.person, capture.matchups, capture.href, capture.headshot)
 }
 
 export function useIafdPersonView(nav: BrowserNav): IafdViewState | null {

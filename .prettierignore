@@ -7,3 +7,4 @@ tsconfig.*.json
 docs/
 package-lock.json
 .claude/
+src/renderer/src/browser/iafd/__tests__/fixtures/

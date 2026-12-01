@@ -60,6 +60,13 @@ export interface BrowserNav {
    * defer the initial fetch until it's set.
    */
   webContentsId: number | null
+  /**
+   * TD-106: the URL of the page the guest has finished parsing, set on
+   * `dom-ready` and cleared on the next top-level navigation. Unlike `url`,
+   * which moves as soon as a navigation commits, a non-null value means
+   * `runInPage` can reach that page's document.
+   */
+  readyUrl: string | null
   /** TD-089: what the tab strip shows. Null until `page-title-updated`
    *  fires for the current page, which is why the strip falls back to
    *  the URL's hostname. Both reset on a top-level navigation. */
@@ -76,6 +83,12 @@ export interface BrowserNav {
    */
   loadURL: (raw: string) => boolean
   attachWebview: (el: WebviewTag | null) => void
+  /**
+   * TD-106: runs `code` in the guest page and resolves with its result.
+   * Rejects when no webview is attached. The result comes from a page the
+   * app does not control, so callers validate it.
+   */
+  runInPage: (code: string) => Promise<unknown>
   /**
    * TD-089: mutes a browser tab that is not the active one, so only the
    * page on screen makes noise. Kept apart from TD-039's snapshot — the
@@ -135,6 +148,7 @@ export function useBrowserNav(
   const [canGoBack, setCanGoBack] = useState(false)
   const [canGoForward, setCanGoForward] = useState(false)
   const [webContentsId, setWebContentsId] = useState<number | null>(null)
+  const [readyUrl, setReadyUrl] = useState<string | null>(null)
   const [title, setTitle] = useState<string | null>(null)
   const [favicon, setFavicon] = useState<string | null>(null)
 
@@ -187,6 +201,7 @@ export function useBrowserNav(
       webviewRef.current = el
       if (!el) {
         setWebContentsId(null)
+        setReadyUrl(null)
         setTitle(null)
         setFavicon(null)
         return
@@ -217,6 +232,7 @@ export function useBrowserNav(
         const e = event as DidNavigateEvent
         setUrl(e.url)
         setInputUrl(e.url)
+        setReadyUrl(null)
         // The new page has not announced a title yet, and keeping the old
         // one would leave the strip naming a page that is gone.
         setTitle(null)
@@ -230,6 +246,14 @@ export function useBrowserNav(
           setInputUrl(e.url)
         }
         refreshHistoryFlags()
+      }
+      const onDomReady = (): void => {
+        try {
+          setReadyUrl(el.getURL())
+        } catch {
+          // `getURL` throws before the guest's webContents is ready; the
+          // next `dom-ready` sets it.
+        }
       }
       const onPageTitleUpdated = (event: Event): void => {
         const e = event as PageTitleUpdatedEvent
@@ -314,6 +338,7 @@ export function useBrowserNav(
       el.addEventListener('did-finish-load', onDidFinishLoad)
       el.addEventListener('did-navigate', onDidNavigate)
       el.addEventListener('did-navigate-in-page', onDidNavigateInPage)
+      el.addEventListener('dom-ready', onDomReady)
       el.addEventListener('page-title-updated', onPageTitleUpdated)
       el.addEventListener('page-favicon-updated', onPageFaviconUpdated)
       el.addEventListener('did-attach', onDidAttach)
@@ -327,6 +352,7 @@ export function useBrowserNav(
         el.removeEventListener('did-finish-load', onDidFinishLoad)
         el.removeEventListener('did-navigate', onDidNavigate)
         el.removeEventListener('did-navigate-in-page', onDidNavigateInPage)
+        el.removeEventListener('dom-ready', onDomReady)
         el.removeEventListener('page-title-updated', onPageTitleUpdated)
         el.removeEventListener('page-favicon-updated', onPageFaviconUpdated)
         el.removeEventListener('did-attach', onDidAttach)
@@ -380,6 +406,12 @@ export function useBrowserNav(
       if (url) el.loadURL(url)
     }
   }, [url])
+
+  const runInPage = useCallback((code: string): Promise<unknown> => {
+    const el = webviewRef.current
+    if (!el) return Promise.reject(new Error('No webview attached.'))
+    return el.executeJavaScript(code)
+  }, [])
 
   const setMuted = useCallback((muted: boolean) => {
     backgroundMutedRef.current = muted
@@ -493,6 +525,7 @@ export function useBrowserNav(
       canGoBack,
       canGoForward,
       webContentsId,
+      readyUrl,
       title,
       favicon,
       goBack,
@@ -500,6 +533,7 @@ export function useBrowserNav(
       reload,
       loadURL,
       attachWebview,
+      runInPage,
       setMuted,
       setVisible
     }),
@@ -512,6 +546,7 @@ export function useBrowserNav(
       canGoBack,
       canGoForward,
       webContentsId,
+      readyUrl,
       title,
       favicon,
       goBack,
@@ -519,6 +554,7 @@ export function useBrowserNav(
       reload,
       loadURL,
       attachWebview,
+      runInPage,
       setMuted,
       setVisible
     ]

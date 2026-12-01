@@ -17,9 +17,11 @@ function fakeWebview(): {
   emit: (type: string, props?: Record<string, unknown>) => void
   isMuted: () => boolean
   loadURL: ReturnType<typeof vi.fn>
+  executeJavaScript: ReturnType<typeof vi.fn>
 } {
   const listeners = new Map<string, EventListener>()
   const loadURL = vi.fn()
+  const executeJavaScript = vi.fn()
   let muted = false
   const el = {
     addEventListener: (type: string, listener: EventListener) => listeners.set(type, listener),
@@ -33,14 +35,16 @@ function fakeWebview(): {
     stop: vi.fn(),
     canGoBack: () => false,
     canGoForward: () => false,
-    loadURL
+    loadURL,
+    executeJavaScript
   } as unknown as WebviewTag
 
   return {
     el,
     emit: (type, props) => listeners.get(type)?.(Object.assign(new Event(type), props)),
     isMuted: () => muted,
-    loadURL
+    loadURL,
+    executeJavaScript
   }
 }
 
@@ -296,5 +300,45 @@ describe('a right-click on a link', () => {
     })
 
     expect(onNewWindow).not.toHaveBeenCalled()
+  })
+})
+
+describe('readyUrl', () => {
+  it('is null until the page is ready, set on dom-ready, cleared on the next navigation', () => {
+    const { el, emit } = fakeWebview()
+    const { nav } = renderNav(el)
+    expect(nav().readyUrl).toBeNull()
+
+    act(() => {
+      emit('dom-ready')
+    })
+    expect(nav().readyUrl).toBe(SUSPENDED_FROM)
+
+    act(() => {
+      emit('did-navigate', { url: NEXT_URL })
+    })
+    expect(nav().url).toBe(NEXT_URL)
+    expect(nav().readyUrl).toBeNull()
+  })
+})
+
+describe('runInPage', () => {
+  it('runs the code in the attached webview and resolves with its result', async () => {
+    const { el, executeJavaScript } = fakeWebview()
+    executeJavaScript.mockResolvedValue({ ok: true })
+    const { nav } = renderNav(el)
+
+    await expect(nav().runInPage('1 + 1')).resolves.toEqual({ ok: true })
+    expect(executeJavaScript).toHaveBeenCalledWith('1 + 1')
+  })
+
+  it('rejects when no webview is attached', async () => {
+    const { el } = fakeWebview()
+    const { nav } = renderNav(el)
+    act(() => {
+      nav().attachWebview(null)
+    })
+
+    await expect(nav().runInPage('1 + 1')).rejects.toThrow('No webview attached.')
   })
 })

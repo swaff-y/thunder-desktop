@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect } from 'react'
 import { useBrowserTabActions } from './BrowserTabsContext'
 import { useBrowserNav } from './useBrowserNav'
 import EmbeddedWebview from './EmbeddedWebview'
+import IafdPersonFilter from './iafd/IafdPersonFilter'
 import type { BrowserTab } from './useBrowserTabs'
 
 /**
@@ -17,7 +18,12 @@ import type { BrowserTab } from './useBrowserTabs'
 // Module-level so the identity is stable across the host's re-renders —
 // `EmbeddedWebview` explains what a fresh style object costs the webview
 // underneath.
-const VIEW_VISIBLE: React.CSSProperties = { display: 'flex', flex: 1, minWidth: 0 }
+const VIEW_VISIBLE: React.CSSProperties = {
+  display: 'flex',
+  flex: 1,
+  minWidth: 0,
+  position: 'relative'
+}
 const VIEW_HIDDEN: React.CSSProperties = { display: 'none' }
 
 interface BrowserTabViewProps {
@@ -55,7 +61,9 @@ function BrowserTabView({ tab, active, browserVisible }: BrowserTabViewProps): R
 
   return (
     <div className="browser-tab-view" style={active ? VIEW_VISIBLE : VIEW_HIDDEN}>
-      <EmbeddedWebview nav={nav} initialUrl={tab.initialUrl} visible={browserVisible} />
+      <IafdPersonFilter nav={nav}>
+        <EmbeddedWebview nav={nav} initialUrl={tab.initialUrl} visible={browserVisible} />
+      </IafdPersonFilter>
     </div>
   )
 }

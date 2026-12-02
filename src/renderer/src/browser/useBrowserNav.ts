@@ -85,8 +85,10 @@ export interface BrowserNav {
   attachWebview: (el: WebviewTag | null) => void
   /**
    * TD-106: runs `code` in the guest page and resolves with its result.
-   * Rejects when no webview is attached. The result comes from a page the
-   * app does not control, so callers validate it.
+   * Rejects when no webview is attached. This executes arbitrary script, so
+   * callers never interpolate page-derived or user-derived text into `code`.
+   * The result comes from a page the app does not control, so callers
+   * validate it.
    */
   runInPage: (code: string) => Promise<unknown>
   /**

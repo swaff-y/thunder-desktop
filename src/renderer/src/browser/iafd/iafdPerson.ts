@@ -33,9 +33,16 @@ export interface IafdCredit {
 }
 
 export interface IafdPairing {
-  name: string
-  person: IafdUrl | null
+  link: IafdLink
   aka: string | null
+}
+
+/** What the guest hands back: the raw pages and the headshot it fetched. */
+export interface IafdCapture {
+  href: string
+  person: string
+  matchups: string | null
+  headshot: IafdImageData | null
 }
 
 export interface IafdPerson {
@@ -57,12 +64,17 @@ function parseUrl(raw: string, base?: string): URL | null {
   }
 }
 
+/** `raw` as a URL, only when it is http(s) on iafd.com. */
+function parseIafdUrl(raw: string, base?: string): URL | null {
+  const parsed = parseUrl(raw, base)
+  if (!parsed || !IAFD_HOSTS.has(parsed.hostname)) return null
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed : null
+}
+
 /** The id of an IAFD person page, or null for any other URL. */
 export function iafdPersonId(url: string): IafdPersonId | null {
-  const parsed = parseUrl(url)
-  if (!parsed || !IAFD_HOSTS.has(parsed.hostname)) return null
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-  const id = PERSON_PATH.exec(parsed.pathname)?.[1]
+  const parsed = parseIafdUrl(url)
+  const id = parsed && PERSON_PATH.exec(parsed.pathname)?.[1]
   return id ? (id as IafdPersonId) : null
 }
 
@@ -73,10 +85,7 @@ export function iafdMatchupsUrl(id: IafdPersonId): IafdUrl {
 /** Resolves `raw` against `base`, keeping only http(s) URLs on iafd.com. */
 export function iafdUrl(raw: string | null, base: string): IafdUrl | null {
   if (raw === null || raw.trim() === '') return null
-  const parsed = parseUrl(raw.trim(), base)
-  if (!parsed || !IAFD_HOSTS.has(parsed.hostname)) return null
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-  return parsed.href as IafdUrl
+  return (parseIafdUrl(raw.trim(), base)?.href as IafdUrl | undefined) ?? null
 }
 
 const IMAGE_DATA = /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/
@@ -91,7 +100,6 @@ function linesOf(el: Element): string[] {
   const copy = el.cloneNode(true) as Element
   for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
   return (copy.textContent ?? '')
-    .replaceAll(' ', ' ')
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter((line) => line !== '')
@@ -117,12 +125,6 @@ function parseVitals(doc: Document): IafdVital[] {
     vitals.push({ label: textOf(heading), value: linesOf(data).join('\n') })
   }
   return vitals
-}
-
-function parseHeadshot(doc: Document, src: IafdImageData | null): IafdPerson['headshot'] {
-  if (!src) return null
-  const caption = textOf(doc.querySelector('p.headshotcaption'))
-  return { src, caption: caption === '' ? null : caption }
 }
 
 function parseCredits(doc: Document, base: string): IafdCredit[] {
@@ -153,64 +155,78 @@ function parsePairings(html: string, base: string): IafdPairing[] {
     akaBlock?.querySelector('ul')?.remove()
     const aka = textOf(akaBlock).replace(/^AKA:\s*/i, '')
     pairings.push({
-      name,
-      person: iafdUrl(
-        row.querySelector('a[href*="/person.rme/"]')?.getAttribute('href') ?? null,
-        base
-      ),
+      link: {
+        text: name,
+        href: iafdUrl(
+          row.querySelector('a[href*="/person.rme/"]')?.getAttribute('href') ?? null,
+          base
+        )
+      },
       aka: aka === '' ? null : aka
     })
   }
   return pairings
 }
 
+/** `executeJavaScript` hands back whatever the page produced, so check it. */
+export function parseCapture(value: unknown): IafdCapture | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { href, person, matchups, headshot } = value as Record<string, unknown>
+  if (typeof href !== 'string' || typeof person !== 'string') return null
+  if (matchups !== null && typeof matchups !== 'string') return null
+  if (headshot !== null && typeof headshot !== 'string') return null
+  return { href, person, matchups, headshot: iafdImageData(headshot) }
+}
+
 /**
- * `headshotData` is the image the guest fetched itself: IAFD refuses image
+ * The headshot is the image the guest fetched itself: IAFD refuses image
  * requests from this app's own session, so the page's `src` is never used.
  *
  * Null when the page yields no headshot, vitals or credits, which is what a
  * markup change on IAFD's side looks like. Pairings alone do not count: they
  * come from a second page and say nothing about the person page itself.
  */
-export function parseIafdPerson(
-  personHtml: string,
-  matchupsHtml: string | null,
-  baseUrl: string,
-  headshotData: IafdImageData | null
-): IafdPerson | null {
-  const doc = new DOMParser().parseFromString(personHtml, 'text/html')
-  const headshot = parseHeadshot(doc, headshotData)
+export function parseIafdPerson(capture: IafdCapture): IafdPerson | null {
+  const doc = new DOMParser().parseFromString(capture.person, 'text/html')
+  const caption = textOf(doc.querySelector('p.headshotcaption'))
+  const headshot = capture.headshot && {
+    src: capture.headshot,
+    caption: caption === '' ? null : caption
+  }
   const vitals = parseVitals(doc)
-  const credits = parseCredits(doc, baseUrl)
-  if (headshot === null && vitals.length === 0 && credits.length === 0) return null
+  const credits = parseCredits(doc, capture.href)
+  if (!headshot && vitals.length === 0 && credits.length === 0) return null
   return {
     name: textOf(doc.querySelector('h1')),
     headshot,
     vitals,
     credits,
-    pairings: matchupsHtml === null ? [] : parsePairings(matchupsHtml, baseUrl)
+    pairings: capture.matchups === null ? [] : parsePairings(capture.matchups, capture.href)
   }
 }
 
 /**
- * Script for `webview.executeJavaScript`. The guest fetches the pages and the
- * headshot itself, so the requests carry its cookies and user agent (IAFD
- * answers 403 to the renderer's own session). `location.href` is re-fetched
- * rather than reading the live DOM because `#personal` is a DataTable whose
- * saved state can hide rows; the headshot is not in the table, so its `src`
- * comes from the live document. The headshot never rejects: any failure is null.
+ * Runs inside the guest page, serialised by `iafdCaptureScript`, so it must
+ * stay self-contained: no imports, no module-level names. The guest fetches
+ * the pages and the headshot itself, so the requests carry its cookies and
+ * user agent (IAFD answers 403 to the renderer's own session). `location.href`
+ * is re-fetched rather than reading the live DOM because `#personal` is a
+ * DataTable whose saved state can hide rows; the headshot is not in the
+ * table, so its `src` comes from the live document.
+ *
+ * A timed-out or failed person fetch rejects the capture. The matchups page
+ * and the headshot never reject: any failure is null.
  */
-export function iafdCaptureScript(id: IafdPersonId): string {
-  const matchups = JSON.stringify(iafdMatchupsUrl(id))
-  return `(async () => {
-  const headshot = async () => {
+export async function captureInGuest(matchupsUrl: string): Promise<unknown> {
+  const timeout = (): AbortSignal => AbortSignal.timeout(15_000)
+  const readHeadshot = async (): Promise<string | null> => {
     try {
-      const src = document.querySelector('#headshot img')?.src
+      const src = document.querySelector<HTMLImageElement>('#headshot img')?.src
       if (!src) return null
-      const response = await fetch(src)
+      const response = await fetch(src, { signal: timeout() })
       if (!response.ok) return null
       const blob = await response.blob()
-      return await new Promise((resolve, reject) => {
+      return await new Promise<string | null>((resolve, reject) => {
         const reader = new FileReader()
         reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
         reader.onerror = () => reject(reader.error)
@@ -220,11 +236,17 @@ export function iafdCaptureScript(id: IafdPersonId): string {
       return null
     }
   }
-  const [person, matchups, image] = await Promise.all([
-    fetch(location.href).then((r) => r.text()),
-    fetch(${matchups}).then((r) => (r.ok ? r.text() : null)).catch(() => null),
-    headshot()
+  const [person, matchups, headshot] = await Promise.all([
+    fetch(location.href, { signal: timeout() }).then((r) => r.text()),
+    fetch(matchupsUrl, { signal: timeout() })
+      .then((r) => (r.ok ? r.text() : null))
+      .catch(() => null),
+    readHeadshot()
   ])
-  return { href: location.href, person, matchups, headshot: image }
-})()`
+  return { href: location.href, person, matchups, headshot }
+}
+
+/** The script for `webview.executeJavaScript`. */
+export function iafdCaptureScript(id: IafdPersonId): string {
+  return `(${captureInGuest.toString()})(${JSON.stringify(iafdMatchupsUrl(id))})`
 }

@@ -2,8 +2,7 @@ import { memo, useEffect, useLayoutEffect } from 'react'
 import { useBrowserTabActions } from './BrowserTabsContext'
 import { useBrowserNav } from './useBrowserNav'
 import EmbeddedWebview from './EmbeddedWebview'
-import IafdPersonOverlay from './iafd/IafdPersonOverlay'
-import { useIafdPersonView } from './iafd/useIafdPersonView'
+import IafdPersonFilter from './iafd/IafdPersonFilter'
 import type { BrowserTab } from './useBrowserTabs'
 
 /**
@@ -41,8 +40,7 @@ interface BrowserTabViewProps {
 function BrowserTabView({ tab, active, browserVisible }: BrowserTabViewProps): React.JSX.Element {
   const { open, registerTab, unregisterTab } = useBrowserTabActions()
   const nav = useBrowserNav(tab.initialUrl, open)
-  const { setMuted, loadURL } = nav
-  const iafd = useIafdPersonView(nav)
+  const { setMuted } = nav
 
   // Before paint, not after: `BrowserPage` draws no chrome until the active
   // tab's nav is registered, and a passive effect would let the frame where
@@ -63,8 +61,9 @@ function BrowserTabView({ tab, active, browserVisible }: BrowserTabViewProps): R
 
   return (
     <div className="browser-tab-view" style={active ? VIEW_VISIBLE : VIEW_HIDDEN}>
-      <EmbeddedWebview nav={nav} initialUrl={tab.initialUrl} visible={browserVisible} />
-      {iafd && <IafdPersonOverlay view={iafd} loadURL={loadURL} />}
+      <IafdPersonFilter nav={nav}>
+        <EmbeddedWebview nav={nav} initialUrl={tab.initialUrl} visible={browserVisible} />
+      </IafdPersonFilter>
     </div>
   )
 }

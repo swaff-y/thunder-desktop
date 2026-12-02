@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import type { BrowserNav } from '../../useBrowserNav'
-import { useIafdPersonView, type IafdViewState } from '../useIafdPersonView'
+import { useIafdPersonView, type IafdPersonNav, type IafdViewState } from '../useIafdPersonView'
 
 const A = 'https://www.iafd.com/person.rme/id=aaaa'
 const B = 'https://www.iafd.com/person.rme/id=bbbb'
@@ -29,12 +28,20 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve }
 }
 
-function navAt(url: string, runInPage: BrowserNav['runInPage'], ready = true): BrowserNav {
-  return { url, readyUrl: ready ? url : null, loadError: null, runInPage } as BrowserNav
+function navAt(
+  url: string,
+  runInPage: IafdPersonNav['runInPage'],
+  { ready = true, loading = !ready }: { ready?: boolean; loading?: boolean } = {}
+): IafdPersonNav {
+  return { url, readyUrl: ready ? url : null, loading, loadError: null, runInPage }
 }
 
 function readyName(state: IafdViewState | null): string | null {
-  return state?.kind === 'ready' ? state.person.name : null
+  return state?.kind === 'filtered' ? state.person.name : null
+}
+
+function kindOf(state: IafdViewState | null): string | null {
+  return state?.kind ?? null
 }
 
 describe('useIafdPersonView', () => {
@@ -50,7 +57,7 @@ describe('useIafdPersonView', () => {
     const runInPage = vi.fn().mockResolvedValue(capture(A, 'Alice'))
     const { result } = renderHook(() => useIafdPersonView(navAt(A, runInPage)))
 
-    expect(result.current).toEqual({ kind: 'loading' })
+    expect(kindOf(result.current)).toBe('loading')
     await act(async () => {})
     expect(readyName(result.current)).toBe('Alice')
   })
@@ -60,7 +67,9 @@ describe('useIafdPersonView', () => {
     const { result } = renderHook(() => useIafdPersonView(navAt(A, runInPage)))
 
     await act(async () => {})
-    expect(result.current?.kind === 'ready' ? result.current.person.headshot?.src : null).toBe(JPEG)
+    expect(result.current?.kind === 'filtered' ? result.current.person.headshot?.src : null).toBe(
+      JPEG
+    )
   })
 
   it.each(['https://www.iafd.com/graphics/headshots/Alice.jpg', 'data:text/html;base64,AAAA'])(
@@ -71,7 +80,7 @@ describe('useIafdPersonView', () => {
 
       await act(async () => {})
       expect(readyName(result.current)).toBe('Alice')
-      expect(result.current?.kind === 'ready' ? result.current.person.headshot : 'x').toBeNull()
+      expect(result.current?.kind === 'filtered' ? result.current.person.headshot : 'x').toBeNull()
     }
   )
 
@@ -103,7 +112,7 @@ describe('useIafdPersonView', () => {
   it('falls back while the page shows a load error', async () => {
     const runInPage = vi.fn().mockResolvedValue(capture(A, 'Alice'))
     const { result } = renderHook(() =>
-      useIafdPersonView({ ...navAt(A, runInPage), loadError: 'boom' } as BrowserNav)
+      useIafdPersonView({ ...navAt(A, runInPage), loadError: 'boom' })
     )
 
     await act(async () => {})
@@ -119,12 +128,12 @@ describe('useIafdPersonView', () => {
     })
 
     rerender({ nav: navAt(B, runInPage) })
-    expect(result.current).toEqual({ kind: 'loading' })
+    expect(kindOf(result.current)).toBe('loading')
 
     await act(async () => {
       forA.resolve(capture(A, 'Alice'))
     })
-    expect(result.current).toEqual({ kind: 'loading' })
+    expect(kindOf(result.current)).toBe('loading')
 
     await act(async () => {
       forB.resolve(capture(B, 'Bob'))
@@ -139,12 +148,53 @@ describe('useIafdPersonView', () => {
     })
     await act(async () => {})
 
-    rerender({ nav: navAt(B, runInPage, false) })
+    rerender({ nav: navAt(B, runInPage, { ready: false }) })
 
-    expect(result.current).toEqual({ kind: 'loading' })
+    expect(kindOf(result.current)).toBe('loading')
   })
 
-  it('toggles to the original page and back, and resets for a new person', async () => {
+  it('falls back when a navigation stopped before reaching the page', async () => {
+    const runInPage = vi.fn().mockResolvedValue(capture(A, 'Alice'))
+    const { result, rerender } = renderHook(({ nav }) => useIafdPersonView(nav), {
+      initialProps: { nav: navAt(A, runInPage) }
+    })
+    await act(async () => {})
+
+    rerender({ nav: { ...navAt(B, runInPage), readyUrl: A, loading: true } })
+    expect(kindOf(result.current)).toBe('loading')
+
+    rerender({ nav: { ...navAt(B, runInPage), readyUrl: A, loading: false } })
+    expect(result.current).toBeNull()
+  })
+
+  it('offers the original page while loading', async () => {
+    const runInPage = vi.fn().mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useIafdPersonView(navAt(A, runInPage)))
+
+    expect(kindOf(result.current)).toBe('loading')
+    act(() => {
+      if (result.current?.kind === 'loading') result.current.showOriginal()
+    })
+    expect(kindOf(result.current)).toBe('original')
+  })
+
+  it('toggles to the original page and back', async () => {
+    const runInPage = vi.fn().mockResolvedValue(capture(A, 'Alice'))
+    const { result } = renderHook(() => useIafdPersonView(navAt(A, runInPage)))
+    await act(async () => {})
+
+    act(() => {
+      if (result.current?.kind === 'filtered') result.current.showOriginal()
+    })
+    expect(kindOf(result.current)).toBe('original')
+
+    act(() => {
+      if (result.current?.kind === 'original') result.current.showFiltered()
+    })
+    expect(readyName(result.current)).toBe('Alice')
+  })
+
+  it('shows the original for the current visit only, resetting on A to B to A', async () => {
     const runInPage = vi.fn((code: string) =>
       Promise.resolve(code.includes('bbbb') ? capture(B, 'Bob') : capture(A, 'Alice'))
     )
@@ -152,26 +202,17 @@ describe('useIafdPersonView', () => {
       initialProps: { nav: navAt(A, runInPage) }
     })
     await act(async () => {})
-    const showOriginal = (): boolean | null =>
-      result.current?.kind === 'ready' ? result.current.showOriginal : null
-
-    expect(showOriginal()).toBe(false)
     act(() => {
-      if (result.current?.kind === 'ready') result.current.toggle()
+      if (result.current?.kind === 'filtered') result.current.showOriginal()
     })
-    expect(showOriginal()).toBe(true)
+    expect(kindOf(result.current)).toBe('original')
 
     rerender({ nav: navAt(B, runInPage) })
     await act(async () => {})
     expect(readyName(result.current)).toBe('Bob')
-    expect(showOriginal()).toBe(false)
 
-    act(() => {
-      if (result.current?.kind === 'ready') result.current.toggle()
-    })
-    act(() => {
-      if (result.current?.kind === 'ready') result.current.toggle()
-    })
-    expect(showOriginal()).toBe(false)
+    rerender({ nav: navAt(A, runInPage) })
+    await act(async () => {})
+    expect(readyName(result.current)).toBe('Alice')
   })
 })

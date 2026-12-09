@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import {
   DEFAULT_THEME_PREFERENCE,
   isThemePreference,
+  resolveTheme,
   type Theme,
   type ThemePreference,
 } from "../../../shared/settings";
@@ -19,11 +20,6 @@ export interface ThemeContextValue {
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
-
-export function resolveTheme(preference: ThemePreference, systemIsDark: boolean): Theme {
-  if (preference !== "system") return preference;
-  return systemIsDark ? "dark" : "light";
-}
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;

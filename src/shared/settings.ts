@@ -138,6 +138,11 @@ export function isThemePreference(value: unknown): value is ThemePreference {
   return THEME_PREFERENCES.some((preference) => preference === value)
 }
 
+export function resolveTheme(preference: ThemePreference, systemIsDark: boolean): Theme {
+  if (preference !== 'system') return preference
+  return systemIsDark ? 'dark' : 'light'
+}
+
 /**
  * TD-112: each palette's `--color-bg`, for the window's `backgroundColor`
  * before the renderer's CSS has painted. Must match `variables.css`, and

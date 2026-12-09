@@ -3,9 +3,8 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { buildMenu } from './menu'
-import { defaults } from './ipc/settings'
-import { readSettings } from './ipc/settings-io'
-import { THEME_BACKGROUND, type Theme } from '../shared/settings'
+import { resolveThemePreference } from './ipc/settings'
+import { resolveTheme, THEME_BACKGROUND } from '../shared/settings'
 import {
   clampToVisibleDisplay,
   MIN_WINDOW_HEIGHT,
@@ -16,7 +15,7 @@ import {
 } from './window-state'
 // TD-063: filename lives in `userdata-seed` so the dev-profile seed
 // list can't drift from the real path.
-import { SETTINGS_FILENAME, WINDOW_STATE_FILENAME } from './userdata-seed'
+import { WINDOW_STATE_FILENAME } from './userdata-seed'
 
 // Debounce resize/move writes so a drag doesn't burn one disk write
 // per pixel of movement. 500ms is short enough that a hard quit
@@ -79,16 +78,6 @@ function trackWindowState(win: BrowserWindow): void {
   win.on('close', flush)
 }
 
-/**
- * TD-112: the stored theme as a palette, so the window is the right
- * colour before the renderer's first paint. `system` follows the OS.
- */
-function resolveWindowTheme(): Theme {
-  const { theme } = readSettings(join(app.getPath('userData'), SETTINGS_FILENAME), defaults())
-  if (theme !== 'system') return theme
-  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
-}
-
 export function createMainWindow(): BrowserWindow {
   // Restore size + position from the previous session if any,
   // otherwise the plan's recommended starting frame (1280×800,
@@ -110,7 +99,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     show: false,
-    backgroundColor: THEME_BACKGROUND[resolveWindowTheme()],
+    backgroundColor: THEME_BACKGROUND[resolveTheme(resolveThemePreference(), nativeTheme.shouldUseDarkColors)],
     autoHideMenuBar: true,
     titleBarStyle: 'hiddenInset',
     // macOS reads the dock icon from the bundled .icns and ignores

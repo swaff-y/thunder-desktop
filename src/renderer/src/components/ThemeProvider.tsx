@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ThemePreference } from "../../../shared/settings";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { applyTheme, PREFERS_DARK_QUERY, resolveTheme, ThemeContext } from "../hooks/useTheme";
+import { resolveTheme } from "../../../shared/settings";
+import { applyTheme, PREFERS_DARK_QUERY, ThemeContext } from "../hooks/useTheme";
 
 export function ThemeProvider({
   initialPreference,

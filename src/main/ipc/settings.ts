@@ -19,6 +19,7 @@ import {
   LEGACY_PROD_API_URL,
   resolveDefaultApiUrl,
   resolveDefaultContextUrl,
+  type ThemePreference,
   type ThunderSettings
 } from '../../shared/settings'
 import {
@@ -100,6 +101,14 @@ export function resolveApiUrl(): string {
  */
 export function resolveChatSettings(): Pick<ThunderSettings, 'chatEnabled'> {
   return { chatEnabled: readSettings(settingsPath(), defaults()).chatEnabled }
+}
+
+/**
+ * TD-112: main-process only. The window's `backgroundColor` reads it before
+ * the renderer's first paint.
+ */
+export function resolveThemePreference(): ThemePreference {
+  return readSettings(settingsPath(), defaults()).theme
 }
 
 // The persistable keys and the type each one accepts. A table rather

@@ -93,17 +93,17 @@ export default function CtrSection() {
     return (
       <ResponsiveContainer width="100%" height={360}>
         <LineChart data={chartPoints} margin={{ top: 16, right: 24, left: 0, bottom: 8 }}>
-          <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
+          <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" />
           <XAxis
             dataKey="date"
             tickFormatter={formatDate}
-            stroke="#94a3b8"
-            tick={{ fill: "#94a3b8", fontSize: 12 }}
+            stroke="var(--color-text-muted)"
+            tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
           />
           <YAxis
             yAxisId="left"
-            stroke="#94a3b8"
-            tick={{ fill: "#94a3b8", fontSize: 12 }}
+            stroke="var(--color-text-muted)"
+            tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
             allowDecimals={false}
           />
           <YAxis
@@ -111,15 +111,15 @@ export default function CtrSection() {
             orientation="right"
             domain={[0, 100]}
             tickFormatter={(v: number) => `${v}%`}
-            stroke="#94a3b8"
-            tick={{ fill: "#94a3b8", fontSize: 12 }}
+            stroke="var(--color-text-muted)"
+            tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
           />
           <Tooltip
             contentStyle={{
-              background: "#1e293b",
-              border: "1px solid #334155",
+              background: "var(--color-surface)",
+              border: "1px solid var(--color-border)",
               borderRadius: 6,
-              color: "#f1f5f9",
+              color: "var(--color-text)",
             }}
             labelFormatter={formatDate}
             formatter={(value, name) => {
@@ -129,13 +129,13 @@ export default function CtrSection() {
               return [num.toLocaleString(), label];
             }}
           />
-          <Legend wrapperStyle={{ color: "#f1f5f9" }} />
+          <Legend wrapperStyle={{ color: "var(--color-text)" }} />
           <Line
             yAxisId="left"
             type="monotone"
             dataKey="clicks"
             name="Clicks"
-            stroke="#0ea5e9"
+            stroke="var(--color-accent)"
             strokeWidth={2}
             dot={false}
             activeDot={{ r: 5 }}
@@ -269,7 +269,7 @@ export default function CtrSection() {
           background: var(--color-bg);
           color: var(--color-text);
           border-color: var(--color-accent);
-          box-shadow: 0 0 0 0.2rem rgba(14, 165, 233, 0.25);
+          box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--color-accent) 25%, transparent);
         }
         .ctr-select:disabled {
           opacity: 0.6;

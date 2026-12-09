@@ -116,11 +116,11 @@ export default function Sidebar() {
           border-left: 3px solid transparent;
         }
         .sidebar-link:hover {
-          background: rgba(14, 165, 233, 0.05);
+          background: color-mix(in srgb, var(--color-accent) 5%, transparent);
           color: var(--color-text);
         }
         .sidebar-link.active {
-          background: rgba(14, 165, 233, 0.1);
+          background: color-mix(in srgb, var(--color-accent) 10%, transparent);
           color: var(--color-accent);
           border-left-color: var(--color-accent);
         }

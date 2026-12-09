@@ -79,7 +79,7 @@ export default function Home() {
           transition: background 0.2s, color 0.2s, border-color 0.2s;
         }
         .refresh-btn:hover:not(:disabled) {
-          background: rgba(14, 165, 233, 0.08);
+          background: color-mix(in srgb, var(--color-accent) 8%, transparent);
           color: var(--color-accent);
           border-color: var(--color-accent);
         }

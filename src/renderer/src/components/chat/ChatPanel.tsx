@@ -531,13 +531,13 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           color: var(--color-accent);
         }
         .chat-md code {
-          background: rgba(148, 163, 184, 0.16);
+          background: color-mix(in srgb, var(--color-text-muted) 16%, transparent);
           border-radius: var(--radius-sm);
           font-size: 0.9em;
           padding: 0.1em 0.35em;
         }
         .chat-md pre {
-          background: rgba(148, 163, 184, 0.12);
+          background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
           border-radius: var(--radius-sm);
           margin: 0 0 var(--space-sm);
           overflow-x: auto;

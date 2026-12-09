@@ -157,7 +157,7 @@ export default function CategoryDetail() {
         }
         .id-info-btn:hover:not(:disabled),
         .id-info-btn:focus-visible {
-          background: rgba(14, 165, 233, 0.08);
+          background: color-mix(in srgb, var(--color-accent) 8%, transparent);
           color: var(--color-accent);
           border-color: var(--color-accent);
         }

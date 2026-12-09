@@ -147,7 +147,7 @@ export default function CategoryAutocomplete({
           transition: background 0.15s;
         }
         .cat-autocomplete-option:hover {
-          background: rgba(14, 165, 233, 0.1);
+          background: color-mix(in srgb, var(--color-accent) 10%, transparent);
         }
         .cat-autocomplete-create {
           color: var(--color-accent);

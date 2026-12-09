@@ -3,7 +3,12 @@ import { Modal, Form, Button, Alert } from "react-bootstrap";
 import { queryClient } from "../../api/cache";
 import { CHAT_ENABLED_KEY } from "../../hooks/useSettings";
 import { forgetTouchIdPassword, useBiometricStatus } from "../../hooks/useBiometric";
-import type { ThunderSettings } from "../../../../shared/settings";
+import { useTheme } from "../../hooks/useTheme";
+import {
+  THEME_PREFERENCES,
+  type ThemePreference,
+  type ThunderSettings,
+} from "../../../../shared/settings";
 
 interface SettingsModalProps {
   show: boolean;
@@ -16,6 +21,13 @@ interface SettingsModalProps {
  */
 export const OPEN_SETTINGS_EVENT = "thunder:open-settings";
 
+const THEME_LABELS: Record<ThemePreference, string> = {
+  system: "System",
+  original: "Original",
+  light: "Light",
+  dark: "Dark",
+};
+
 interface FormState {
   apiUrl: string;
   downloadFolder: string;
@@ -23,6 +35,7 @@ interface FormState {
   contextUrl: string;
   chatEnabled: boolean;
   requireTouchIdOnLaunch: boolean;
+  theme: ThemePreference;
 }
 
 const EMPTY_FORM: FormState = {
@@ -32,6 +45,7 @@ const EMPTY_FORM: FormState = {
   contextUrl: "",
   chatEnabled: false,
   requireTouchIdOnLaunch: false,
+  theme: "original",
 };
 
 /**
@@ -60,8 +74,11 @@ function isValidUrl(value: string): boolean {
 }
 
 export default function SettingsModal({ show, onHide }: SettingsModalProps): React.JSX.Element {
-  const [initial, setInitial] = useState<FormState>(EMPTY_FORM);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const { preference, setPreference } = useTheme();
+  // Seeded from the live preference so a Cancel before the saved settings
+  // load restores what is on screen rather than Original.
+  const [initial, setInitial] = useState<FormState>(() => ({ ...EMPTY_FORM, theme: preference }));
+  const [form, setForm] = useState<FormState>(initial);
   const [urlError, setUrlError] = useState<string>("");
   const [folderError, setFolderError] = useState<string>("");
   const [contextUrlError, setContextUrlError] = useState<string>("");
@@ -88,6 +105,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         contextUrl: settings.contextUrl ?? "",
         chatEnabled: settings.chatEnabled ?? false,
         requireTouchIdOnLaunch: settings.requireTouchIdOnLaunch ?? false,
+        theme: settings.theme ?? "original",
       };
       setInitial(next);
       setForm(next);
@@ -124,6 +142,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         form.requireTouchIdOnLaunch,
         initial.requireTouchIdOnLaunch,
       );
+      await saveIfChanged("theme", form.theme, initial.theme);
       // TD-056: Home reads this at mount, and the modal closes over a Home
       // that never unmounted — without this the toggle looks like a no-op.
       if (form.chatEnabled !== initial.chatEnabled) {
@@ -132,9 +151,9 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
 
       const saved: FormState = { ...form, contextUrl };
       setForm(saved);
+      setInitial(saved);
       if (apiUrlChanged) {
         setNotice("API base URL updated. Reload to take effect.");
-        setInitial(saved);
       } else {
         onHide();
       }
@@ -143,6 +162,17 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleThemeChange = (theme: ThemePreference) => {
+    setForm((f) => ({ ...f, theme }));
+    setPreference(theme);
+  };
+
+  /** Dismissing without saving drops the theme previewed in the picker. */
+  const handleCancel = () => {
+    setPreference(initial.theme);
+    onHide();
   };
 
   const handleChatEnabledChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -192,7 +222,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
   };
 
   return (
-    <Modal show={show} onHide={onHide} centered>
+    <Modal show={show} onHide={handleCancel} centered>
       <Modal.Header closeButton>
         <Modal.Title>Settings</Modal.Title>
       </Modal.Header>
@@ -203,6 +233,29 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
             void handleSave();
           }}
         >
+          <fieldset className="settings-section">
+            <legend className="settings-legend">Appearance</legend>
+
+            <div className="theme-picker">
+              {THEME_PREFERENCES.map((value) => (
+                <label
+                  key={value}
+                  className={`theme-segment ${form.theme === value ? "selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={value}
+                    checked={form.theme === value}
+                    onChange={() => handleThemeChange(value)}
+                    className="visually-hidden"
+                  />
+                  {THEME_LABELS[value]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <Form.Group className="mb-3">
             <Form.Label>API URL</Form.Label>
             <Form.Control
@@ -305,7 +358,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         </Form>
       </Modal.Body>
       <Modal.Footer>
-        <Button variant="secondary" onClick={onHide} disabled={saving}>
+        <Button variant="secondary" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
         <Button className="btn-cta" onClick={() => void handleSave()} disabled={saving}>
@@ -328,7 +381,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           flex-basis: 100%;
         }
         .settings-section {
-          border: 1px solid var(--color-border, rgba(148, 163, 184, 0.3));
+          border: 1px solid var(--color-border);
           border-radius: var(--radius-sm);
           padding: var(--space-sm);
           margin-bottom: var(--space-md, 1rem);
@@ -339,6 +392,33 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           padding: 0 var(--space-xs, 0.25rem);
           font-size: var(--text-body-sm);
           font-weight: 600;
+        }
+        .theme-picker {
+          display: flex;
+          border: 1px solid var(--color-accent);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+        }
+        .theme-segment {
+          flex: 1;
+          padding: 10px 4px;
+          text-align: center;
+          font-size: var(--text-body-sm);
+          font-weight: var(--weight-semibold);
+          color: var(--color-accent);
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .theme-segment.selected {
+          background: var(--color-accent);
+          color: var(--color-white-text);
+        }
+        .theme-segment:active:not(.selected) {
+          opacity: 0.7;
+        }
+        .theme-segment:has(:focus-visible) {
+          outline: 2px solid var(--color-accent-light);
+          outline-offset: -2px;
         }
         .settings-notice {
           background: rgba(59, 130, 246, 0.12);

@@ -44,15 +44,15 @@ const HALO_BROWSER_OPEN = 'halo-browser://open?url='
  * but an http(s) page.
  */
 export async function openInHaloBrowser(rawUrl: string): Promise<boolean> {
-  let protocol: string
+  let url: URL
   try {
-    ;({ protocol } = new URL(rawUrl))
+    url = new URL(rawUrl)
   } catch {
     console.warn(`[shell] blocked halo-browser open of unparseable URL: ${rawUrl}`)
     return false
   }
-  if (protocol !== 'http:' && protocol !== 'https:') {
-    console.warn(`[shell] blocked halo-browser open of disallowed scheme: ${protocol}`)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    console.warn(`[shell] blocked halo-browser open of disallowed scheme: ${url.protocol}`)
     return false
   }
   try {

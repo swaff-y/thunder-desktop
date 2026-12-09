@@ -20,11 +20,7 @@ vi.mock("../useActionImages", () => ({
 }));
 
 const openExternal = vi.fn();
-const openInBrowserTab = vi.fn();
-
-vi.mock("../../../browser/BrowserNavContext", () => ({
-  useOpenInBrowserTab: () => openInBrowserTab,
-}));
+const openInHaloBrowser = vi.fn();
 
 /** Every TOM_HARDY_IMAGES fixture is a gif; a still needs its own. */
 const SYDNEY_PHOTO = {
@@ -46,10 +42,10 @@ beforeEach(() => {
   fetchEntity.mockClear();
   useActionImages.mockClear();
   openExternal.mockClear();
-  openInBrowserTab.mockClear();
+  openInHaloBrowser.mockClear();
   Object.defineProperty(window, "thunder", {
     configurable: true,
-    value: { shell: { openExternal } },
+    value: { shell: { openExternal, openInHaloBrowser } },
   });
 });
 
@@ -184,13 +180,13 @@ describe("ActionCardWebImages", () => {
     }
   });
 
-  it("opens the full-size image in the app's own Browser tab", async () => {
+  it("opens the full-size image in halo-browser", async () => {
     const user = userEvent.setup();
     render(<ActionCardWebImages action={webImagesAction("gifs of Tom Hardy")} />);
 
     await user.click(screen.getAllByRole("button")[0]);
 
-    expect(openInBrowserTab).toHaveBeenCalledWith(TOM_HARDY_IMAGES[0].image_url);
+    expect(openInHaloBrowser).toHaveBeenCalledWith(TOM_HARDY_IMAGES[0].image_url);
     expect(openExternal).not.toHaveBeenCalled();
   });
 

@@ -102,6 +102,14 @@ export const THUNDER_IPC_CHANNELS = {
   shellOpenExternal: 'thunder:shell:open-external',
 
   /**
+   * TD-110: hands an http(s) URL to the separate halo-browser app via its
+   * `halo-browser://open` scheme, falling back to the OS default browser
+   * when it is not installed. Main builds the scheme URL; handler in
+   * `main/ipc/shell.ts`.
+   */
+  shellOpenInHaloBrowser: 'thunder:shell:open-in-halo-browser',
+
+  /**
    * TD-022: video-asset detection on the embedded browser session.
    * `browserAssetDetected` is a one-way main → renderer push fired
    * from the partition's `webRequest.onResponseStarted` listener;
@@ -217,6 +225,7 @@ export const THUNDER_ALLOWLIST: ReadonlyArray<string> = [
   THUNDER_IPC_CHANNELS.settingsSet,
   THUNDER_IPC_CHANNELS.settingsGetAll,
   THUNDER_IPC_CHANNELS.shellOpenExternal,
+  THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser,
   THUNDER_IPC_CHANNELS.browserAssetsGetCurrent,
   THUNDER_IPC_CHANNELS.browserDownloadStart,
   THUNDER_IPC_CHANNELS.browserDownloadCancel,
@@ -444,6 +453,7 @@ export interface ThunderApi {
   }
   shell: {
     openExternal: (url: string) => Promise<boolean>
+    openInHaloBrowser: (url: string) => Promise<boolean>
   }
   dialog: {
     openDirectory: () => Promise<ThunderOpenDirectoryResult>
@@ -583,7 +593,9 @@ export const thunderApi: ThunderApi = {
     getAll: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.settingsGetAll)
   },
   shell: {
-    openExternal: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenExternal, url)
+    openExternal: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenExternal, url),
+    openInHaloBrowser: (url) =>
+      ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser, url)
   },
   dialog: {
     openDirectory: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.dialogOpenDirectory),

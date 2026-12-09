@@ -32,7 +32,7 @@ export function applyTheme(theme: Theme): void {
 export async function bootstrapTheme(): Promise<ThemePreference> {
   let preference = DEFAULT_THEME_PREFERENCE;
   try {
-    const saved = await window.thunder?.settings.get("theme");
+    const saved = await window.thunder.settings.get("theme");
     if (isThemePreference(saved)) preference = saved;
   } catch {
     // IPC failure (or no thunder bridge in tests) — keep Original.

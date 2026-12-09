@@ -160,8 +160,8 @@ export default function Watch({ id, onBack }: WatchProps) {
           height: 36px;
           border-radius: 50%;
           border: none;
-          background: rgba(255, 255, 255, 0.1);
-          color: rgba(255, 255, 255, 0.6);
+          background: color-mix(in srgb, var(--color-text) 10%, transparent);
+          color: color-mix(in srgb, var(--color-text) 60%, transparent);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -181,8 +181,8 @@ export default function Watch({ id, onBack }: WatchProps) {
           gap: var(--space-sm);
         }
         .discrete-btn:hover:not(:disabled) {
-          background: rgba(255, 255, 255, 0.2);
-          color: #fff;
+          background: color-mix(in srgb, var(--color-text) 20%, transparent);
+          color: var(--color-text);
         }
         .discrete-btn:focus-visible {
           outline: 2px solid var(--color-accent);

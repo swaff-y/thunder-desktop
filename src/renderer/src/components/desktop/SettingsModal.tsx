@@ -161,6 +161,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
 
   /** Dismissing without saving drops the theme previewed in the picker. */
   const handleCancel = () => {
+    if (saving) return;
     setPreference(savedTheme);
     onHide();
   };

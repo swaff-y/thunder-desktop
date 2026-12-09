@@ -250,4 +250,22 @@ describe("the Appearance picker around load and save (TD-112)", () => {
     save();
     await waitFor(() => expect(settingsSet).toHaveBeenCalledWith("theme", "dark"));
   });
+
+  it("does not revert the preview when the modal is dismissed during a Save", async () => {
+    let finishSave: () => void = () => {};
+    settingsSet.mockImplementation(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    await open();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
+    save();
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledWith("theme", "light"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(appliedTheme()).toBe("light");
+    expect(onHide).not.toHaveBeenCalled();
+
+    finishSave();
+    await waitFor(() => expect(onHide).toHaveBeenCalled());
+    expect(appliedTheme()).toBe("light");
+  });
 });

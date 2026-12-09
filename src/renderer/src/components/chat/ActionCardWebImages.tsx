@@ -194,7 +194,9 @@ function WebImageTile({ candidate }: { candidate: WebImageCandidate }): React.JS
    * to halo-browser, or to the OS browser when that is not installed.
    */
   function handleOpen(): void {
-    void window.thunder?.shell.openInHaloBrowser(candidate.imageUrl);
+    window.thunder?.shell.openInHaloBrowser(candidate.imageUrl).catch(() => {
+      // Main logs a blocked URL; a click has nothing to show for it.
+    });
   }
 
   if (src === undefined) return null;

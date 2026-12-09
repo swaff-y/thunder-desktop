@@ -56,6 +56,10 @@ describe('openInHaloBrowser', () => {
     await expect(openInHaloBrowser(PAGE)).resolves.toBe(true)
 
     expect(openExternalMock).toHaveBeenCalledTimes(2)
+    expect(openExternalMock).toHaveBeenNthCalledWith(
+      1,
+      `halo-browser://open?url=${encodeURIComponent(PAGE)}`
+    )
     expect(openExternalMock).toHaveBeenLastCalledWith(PAGE)
   })
 

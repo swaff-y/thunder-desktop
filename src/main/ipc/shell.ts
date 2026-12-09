@@ -12,28 +12,34 @@
  * browser (where `mailto:`/`tel:` are legitimate), not the chrome's
  * own window-open handler.
  *
- * TD-110: chat image tiles go to the separate halo-browser app through
- * {@link openInHaloBrowser}, which falls back to the OS default browser.
+ * TD-110: chat image tiles go to halo-browser through {@link openInHaloBrowser}.
  */
 
 import { ipcMain, shell } from 'electron'
 import { THUNDER_IPC_CHANNELS } from '../../preload/thunder-api'
 
 const ALLOWED_EXTERNAL_SCHEMES = new Set(['https:', 'http:', 'mailto:', 'tel:'])
+const WEB_SCHEMES = new Set(['https:', 'http:'])
 
-export function openExternalIfAllowed(rawUrl: string): boolean {
+function parseAllowedUrl(rawUrl: string, allowed: ReadonlySet<string>): URL | null {
+  let url: URL
   try {
-    const { protocol } = new URL(rawUrl)
-    if (ALLOWED_EXTERNAL_SCHEMES.has(protocol)) {
-      void shell.openExternal(rawUrl)
-      return true
-    }
-    console.warn(`[shell] blocked external navigation to disallowed scheme: ${protocol}`)
-    return false
+    url = new URL(rawUrl)
   } catch {
     console.warn(`[shell] blocked external navigation to unparseable URL: ${rawUrl}`)
-    return false
+    return null
   }
+  if (!allowed.has(url.protocol)) {
+    console.warn(`[shell] blocked external navigation to disallowed scheme: ${url.protocol}`)
+    return null
+  }
+  return url
+}
+
+export function openExternalIfAllowed(rawUrl: string): boolean {
+  if (parseAllowedUrl(rawUrl, ALLOWED_EXTERNAL_SCHEMES) === null) return false
+  void shell.openExternal(rawUrl)
+  return true
 }
 
 const HALO_BROWSER_OPEN = 'halo-browser://open?url='
@@ -41,25 +47,18 @@ const HALO_BROWSER_OPEN = 'halo-browser://open?url='
 /**
  * The renderer supplies only the page URL. Main builds the `halo-browser:`
  * URL itself, so a compromised renderer cannot aim the scheme at anything
- * but an http(s) page.
+ * but an http(s) page. `openExternal` rejects when no app has registered
+ * the scheme, which is the cue to fall back to the OS default browser.
  */
 export async function openInHaloBrowser(rawUrl: string): Promise<boolean> {
-  let url: URL
+  const url = parseAllowedUrl(rawUrl, WEB_SCHEMES)
+  if (url === null) return false
   try {
-    url = new URL(rawUrl)
-  } catch {
-    console.warn(`[shell] blocked halo-browser open of unparseable URL: ${rawUrl}`)
-    return false
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    console.warn(`[shell] blocked halo-browser open of disallowed scheme: ${url.protocol}`)
-    return false
-  }
-  try {
-    await shell.openExternal(HALO_BROWSER_OPEN + encodeURIComponent(rawUrl))
+    await shell.openExternal(HALO_BROWSER_OPEN + encodeURIComponent(url.href))
     return true
-  } catch {
-    return openExternalIfAllowed(rawUrl)
+  } catch (error) {
+    console.warn('[shell] halo-browser did not open, falling back to the default browser', error)
+    return openExternalIfAllowed(url.href)
   }
 }
 

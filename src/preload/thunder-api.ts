@@ -101,12 +101,7 @@ export const THUNDER_IPC_CHANNELS = {
    */
   shellOpenExternal: 'thunder:shell:open-external',
 
-  /**
-   * TD-110: hands an http(s) URL to the separate halo-browser app via its
-   * `halo-browser://open` scheme, falling back to the OS default browser
-   * when it is not installed. Main builds the scheme URL; handler in
-   * `main/ipc/shell.ts`.
-   */
+  /** TD-110: opens an http(s) page in halo-browser. Handler in `main/ipc/shell.ts`. */
   shellOpenInHaloBrowser: 'thunder:shell:open-in-halo-browser',
 
   /**

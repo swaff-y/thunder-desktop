@@ -20,7 +20,7 @@ vi.mock("../useActionImages", () => ({
 }));
 
 const openExternal = vi.fn();
-const openInHaloBrowser = vi.fn();
+const openInHaloBrowser = vi.fn(async () => true);
 
 /** Every TOM_HARDY_IMAGES fixture is a gif; a still needs its own. */
 const SYDNEY_PHOTO = {

@@ -124,6 +124,32 @@ export function resolveDefaultContextUrl(options: {
 }
 
 /**
+ * TD-112: the Appearance choices, matching web-thunder's `useTheme`.
+ * `system` is a preference only; it resolves to a {@link Theme} from the
+ * OS appearance.
+ */
+export const THEME_PREFERENCES = ['system', 'original', 'light', 'dark'] as const
+export type ThemePreference = (typeof THEME_PREFERENCES)[number]
+export type Theme = Exclude<ThemePreference, 'system'>
+
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'original'
+
+export function isThemePreference(value: unknown): value is ThemePreference {
+  return THEME_PREFERENCES.some((preference) => preference === value)
+}
+
+/**
+ * TD-112: each palette's `--color-bg`, for the window's `backgroundColor`
+ * before the renderer's CSS has painted. Must match `variables.css`, and
+ * web-thunder's `THEME_COLOR`.
+ */
+export const THEME_BACKGROUND: Record<Theme, string> = {
+  original: '#0f172a',
+  light: '#fafafa',
+  dark: '#1e1e1e'
+}
+
+/**
  * Persisted user-tunable settings.
  *
  * - `apiUrl`        — Halo backend the desktop client talks to. Tunable
@@ -139,6 +165,8 @@ export function resolveDefaultContextUrl(options: {
  *                     Ships `false` so no upgrade locks anybody out, and
  *                     it is a lock rather than a credential — the session
  *                     is on disk either way.
+ * - `theme`        — TD-112: Appearance preference (System, Original,
+ *                     Light, Dark). Ships `original` so upgrading changes nothing.
  *
  * TD-065 removed `mcpUrl`, `bedrockRegion` and `bedrockModelId`: the
  * model, its region and the tool surface are the server's business now,
@@ -151,4 +179,5 @@ export interface ThunderSettings {
   contextUrl: string
   chatEnabled: boolean
   requireTouchIdOnLaunch: boolean
+  theme: ThemePreference
 }

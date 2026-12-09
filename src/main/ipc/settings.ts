@@ -13,6 +13,8 @@ import {
   DEFAULT_CONTEXT_URL,
   DEFAULT_DEV_API_URL,
   DEFAULT_DEV_CONTEXT_URL,
+  DEFAULT_THEME_PREFERENCE,
+  isThemePreference,
   LEGACY_DEV_API_URL,
   LEGACY_PROD_API_URL,
   resolveDefaultApiUrl,
@@ -65,7 +67,9 @@ export function defaults(): ThunderSettings {
       contextUrl: resolveDefaultContextUrl({ isPackaged: app.isPackaged, argv: process.argv }),
       chatEnabled: false,
       // TD-094: off, so upgrading never locks a user out of their own app.
-      requireTouchIdOnLaunch: false
+      requireTouchIdOnLaunch: false,
+      // TD-112: Original, so upgrading changes nothing.
+      theme: DEFAULT_THEME_PREFERENCE
     }
   }
   return cachedDefaults
@@ -103,13 +107,14 @@ export function resolveChatSettings(): Pick<ThunderSettings, 'chatEnabled'> {
 // one-line entry here instead of another branch in `isValidValue` —
 // and so a field added to `ThunderSettings` without a matching entry
 // fails to compile rather than silently becoming unsettable.
-const FIELD_TYPES: Record<keyof ThunderSettings, 'string' | 'boolean'> = {
+const FIELD_TYPES: Record<keyof ThunderSettings, 'string' | 'boolean' | 'theme'> = {
   apiUrl: 'string',
   downloadFolder: 'string',
   userAgent: 'string',
   contextUrl: 'string',
   chatEnabled: 'boolean',
-  requireTouchIdOnLaunch: 'boolean'
+  requireTouchIdOnLaunch: 'boolean',
+  theme: 'theme'
 }
 
 function isValidKey(key: unknown): key is keyof ThunderSettings {
@@ -142,6 +147,7 @@ function isValidHttpUrl(value: string): boolean {
 // ever needed.
 function isValidValue(key: keyof ThunderSettings, value: unknown): boolean {
   if (FIELD_TYPES[key] === 'boolean') return typeof value === 'boolean'
+  if (FIELD_TYPES[key] === 'theme') return isThemePreference(value)
   if (typeof value !== 'string' || value.length === 0) return false
   if (key === 'contextUrl') return isValidHttpUrl(value)
   return true

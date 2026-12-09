@@ -87,7 +87,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
         .hero-title {
           font-size: var(--text-hero);
           font-weight: var(--weight-extrabold);
-          color: var(--color-text);
+          color: var(--color-white-text);
           letter-spacing: var(--tracking-tight);
           margin-bottom: var(--space-sm);
         }
@@ -99,7 +99,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
           background: rgba(255, 255, 255, 0.12);
           backdrop-filter: blur(8px);
           border: 1px solid rgba(255, 255, 255, 0.2);
-          color: var(--color-text);
+          color: var(--color-white-text);
           font-size: var(--text-body-sm);
           font-weight: var(--weight-medium);
           padding: 6px 16px;
@@ -117,7 +117,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
         }
         .hero-tag {
           font-size: var(--text-body-sm);
-          color: var(--color-text-muted);
+          color: color-mix(in srgb, var(--color-white-text) 70%, transparent);
           background: rgba(255, 255, 255, 0.1);
           padding: 2px var(--space-sm);
           border-radius: var(--radius-sm);

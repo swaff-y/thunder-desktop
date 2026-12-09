@@ -99,6 +99,22 @@ describe('settings IPC validation (TD-052)', () => {
     await expect(setSetting('chatEnabled', 1)).rejects.toThrow(/invalid value/)
   })
 
+  // ─── theme is one of the four Appearance choices (TD-112) ─────────
+
+  it.each(['system', 'original', 'light', 'dark'])('accepts %s for theme', async (value) => {
+    await expect(setSetting('theme', value)).resolves.toBeUndefined()
+    expect(await invoke(THUNDER_IPC_CHANNELS.settingsGet, 'theme')).toBe(value)
+  })
+
+  it.each([['bogus'], [''], [1], [true], [null]])('rejects %j for theme', async (value) => {
+    await expect(setSetting('theme', value)).rejects.toThrow(/invalid value/)
+  })
+
+  it('seeds the Original theme so upgrading changes nothing', async () => {
+    const all = (await invoke(THUNDER_IPC_CHANNELS.settingsGetAll)) as Record<string, unknown>
+    expect(all.theme).toBe('original')
+  })
+
   // ─── contextUrl scheme check ──────────────────────────────────────
 
   it.each([

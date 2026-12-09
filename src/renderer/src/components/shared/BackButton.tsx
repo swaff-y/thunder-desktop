@@ -29,7 +29,7 @@ export default function BackButton({ onClick, label = "Back" }: BackButtonProps)
           transition: background 0.2s, color 0.2s, border-color 0.2s;
         }
         .back-btn:hover {
-          background: rgba(14, 165, 233, 0.08);
+          background: color-mix(in srgb, var(--color-accent) 8%, transparent);
           color: var(--color-accent);
           border-color: var(--color-accent);
         }

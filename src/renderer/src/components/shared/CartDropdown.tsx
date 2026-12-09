@@ -124,7 +124,7 @@ export default function CartDropdown() {
           height: 18px;
           border-radius: 50%;
           background: var(--color-accent);
-          color: #fff;
+          color: var(--color-white-text);
           font-size: 11px;
           font-weight: var(--weight-bold);
           display: flex;
@@ -192,7 +192,7 @@ export default function CartDropdown() {
           border-radius: var(--radius-sm);
         }
         .cart-item:hover {
-          background: rgba(255, 255, 255, 0.03);
+          background: color-mix(in srgb, var(--color-text) 5%, transparent);
         }
         .cart-item-thumb {
           width: 36px;
@@ -244,7 +244,7 @@ export default function CartDropdown() {
           border: none;
           border-radius: var(--radius-xl);
           background: var(--color-accent);
-          color: #fff;
+          color: var(--color-white-text);
           font-size: var(--text-body-sm);
           font-weight: var(--weight-semibold);
           cursor: pointer;

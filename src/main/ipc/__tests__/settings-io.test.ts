@@ -29,7 +29,8 @@ const DEFAULTS: ThunderSettings = {
   downloadFolder: '/tmp/Thunder',
   contextUrl: 'https://thunder-context.example/v1',
   chatEnabled: false,
-  requireTouchIdOnLaunch: false
+  requireTouchIdOnLaunch: false,
+  theme: 'original'
 }
 
 describe('settings-io (TD-018)', () => {
@@ -224,6 +225,27 @@ describe('settings-io (TD-018)', () => {
       writeSettingsFile(path, { ...DEFAULTS, chatEnabled: true })
       setSetting(path, DEFAULTS, 'chatEnabled', false)
       expect(readSettings(path, DEFAULTS).chatEnabled).toBe(false)
+    })
+
+    it.each(['system', 'original', 'light', 'dark'] as const)(
+      'round-trips the %s theme (TD-112)',
+      (theme) => {
+        setSetting(path, DEFAULTS, 'theme', theme)
+        expect(readSettings(path, DEFAULTS).theme).toBe(theme)
+      }
+    )
+
+    it.each([['bogus'], [42], [null], ['']])(
+      'falls back to the default theme for a stored %j (TD-112)',
+      (stored) => {
+        writeFileSync(path, JSON.stringify({ theme: stored }))
+        expect(readSettings(path, DEFAULTS).theme).toBe('original')
+      }
+    )
+
+    it('falls back to the default theme when the file predates it (TD-112)', () => {
+      writeFileSync(path, JSON.stringify({ chatEnabled: true }))
+      expect(readSettings(path, { ...DEFAULTS, theme: 'dark' }).theme).toBe('dark')
     })
 
     it('falls back to the default when chatEnabled is not a boolean', () => {

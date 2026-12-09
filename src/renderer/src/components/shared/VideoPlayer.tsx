@@ -163,7 +163,7 @@ export default function VideoPlayer({
         .video-title-overlay h3 {
           margin: 0;
           font-size: var(--text-h3);
-          color: var(--color-text);
+          color: var(--color-white-text);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;

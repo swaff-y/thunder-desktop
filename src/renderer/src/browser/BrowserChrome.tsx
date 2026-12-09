@@ -97,7 +97,7 @@ export default function BrowserChrome({ nav }: BrowserChromeProps): React.JSX.El
           cursor: pointer;
         }
         .chrome-btn:hover:not(:disabled) {
-          background: rgba(14, 165, 233, 0.08);
+          background: color-mix(in srgb, var(--color-accent) 8%, transparent);
         }
         .chrome-btn:disabled {
           opacity: 0.4;

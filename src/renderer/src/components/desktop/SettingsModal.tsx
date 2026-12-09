@@ -3,7 +3,13 @@ import { Modal, Form, Button, Alert } from "react-bootstrap";
 import { queryClient } from "../../api/cache";
 import { CHAT_ENABLED_KEY } from "../../hooks/useSettings";
 import { forgetTouchIdPassword, useBiometricStatus } from "../../hooks/useBiometric";
-import type { ThunderSettings } from "../../../../shared/settings";
+import { useTheme } from "../../hooks/useTheme";
+import {
+  DEFAULT_THEME_PREFERENCE,
+  type ThemePreference,
+  type ThunderSettings,
+} from "../../../../shared/settings";
+import ThemePicker from "./ThemePicker";
 
 interface SettingsModalProps {
   show: boolean;
@@ -60,8 +66,13 @@ function isValidUrl(value: string): boolean {
 }
 
 export default function SettingsModal({ show, onHide }: SettingsModalProps): React.JSX.Element {
+  const { preference, setPreference } = useTheme();
   const [initial, setInitial] = useState<FormState>(EMPTY_FORM);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  // The picker previews through the context, so the saved theme is kept apart
+  // for Cancel. Seeded from the live preference, which bootstrapTheme set from
+  // the saved one, so a Cancel before the settings load restores it.
+  const [savedTheme, setSavedTheme] = useState<ThemePreference>(preference);
+  const [form, setForm] = useState<FormState>(initial);
   const [urlError, setUrlError] = useState<string>("");
   const [folderError, setFolderError] = useState<string>("");
   const [contextUrlError, setContextUrlError] = useState<string>("");
@@ -91,6 +102,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
       };
       setInitial(next);
       setForm(next);
+      setSavedTheme(settings.theme ?? DEFAULT_THEME_PREFERENCE);
     })();
     return () => {
       cancelled = true;
@@ -124,6 +136,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         form.requireTouchIdOnLaunch,
         initial.requireTouchIdOnLaunch,
       );
+      await saveIfChanged("theme", preference, savedTheme);
       // TD-056: Home reads this at mount, and the modal closes over a Home
       // that never unmounted — without this the toggle looks like a no-op.
       if (form.chatEnabled !== initial.chatEnabled) {
@@ -132,9 +145,10 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
 
       const saved: FormState = { ...form, contextUrl };
       setForm(saved);
+      setInitial(saved);
+      setSavedTheme(preference);
       if (apiUrlChanged) {
         setNotice("API base URL updated. Reload to take effect.");
-        setInitial(saved);
       } else {
         onHide();
       }
@@ -143,6 +157,13 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
     } finally {
       setSaving(false);
     }
+  };
+
+  /** Dismissing without saving drops the theme previewed in the picker. */
+  const handleCancel = () => {
+    if (saving) return;
+    setPreference(savedTheme);
+    onHide();
   };
 
   const handleChatEnabledChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -192,7 +213,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
   };
 
   return (
-    <Modal show={show} onHide={onHide} centered>
+    <Modal show={show} onHide={handleCancel} centered>
       <Modal.Header closeButton>
         <Modal.Title>Settings</Modal.Title>
       </Modal.Header>
@@ -203,6 +224,12 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
             void handleSave();
           }}
         >
+          <fieldset className="settings-section">
+            <legend className="settings-legend">Appearance</legend>
+
+            <ThemePicker value={preference} onChange={setPreference} />
+          </fieldset>
+
           <Form.Group className="mb-3">
             <Form.Label>API URL</Form.Label>
             <Form.Control
@@ -305,7 +332,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         </Form>
       </Modal.Body>
       <Modal.Footer>
-        <Button variant="secondary" onClick={onHide} disabled={saving}>
+        <Button variant="secondary" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
         <Button className="btn-cta" onClick={() => void handleSave()} disabled={saving}>
@@ -328,7 +355,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           flex-basis: 100%;
         }
         .settings-section {
-          border: 1px solid var(--color-border, rgba(148, 163, 184, 0.3));
+          border: 1px solid var(--color-border);
           border-radius: var(--radius-sm);
           padding: var(--space-sm);
           margin-bottom: var(--space-md, 1rem);
@@ -341,7 +368,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           font-weight: 600;
         }
         .settings-notice {
-          background: rgba(59, 130, 246, 0.12);
+          background: color-mix(in srgb, var(--color-accent) 12%, transparent);
           border: 1px solid var(--color-accent);
           color: var(--color-text);
           font-size: var(--text-body-sm);

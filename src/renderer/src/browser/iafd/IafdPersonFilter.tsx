@@ -285,7 +285,7 @@ export default function IafdPersonFilter({
         .iafd-floating-toggle {
           padding: 8px 16px;
           background: var(--color-accent);
-          color: var(--color-text-on-accent);
+          color: var(--color-white-text);
           border: none;
           border-radius: var(--radius-sm);
           font-weight: var(--weight-bold);

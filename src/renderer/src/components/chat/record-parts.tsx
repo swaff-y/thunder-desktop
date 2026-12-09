@@ -86,7 +86,7 @@ export function ChipSection({ heading, chips }: { heading: string; chips: Chip[]
           align-items: center;
           background: var(--color-accent);
           border-radius: var(--radius-full);
-          color: var(--color-text-on-accent);
+          color: var(--color-white-text);
           display: flex;
           height: 20px;
           justify-content: center;

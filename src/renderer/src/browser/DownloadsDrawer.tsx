@@ -355,7 +355,7 @@ const drawerStyles = `
   .downloads-drawer-action {
     padding: 4px 12px;
     background: var(--color-accent);
-    color: var(--color-text-on-accent);
+    color: var(--color-white-text);
     border: none;
     border-radius: var(--radius-sm);
     font-size: var(--text-caption);

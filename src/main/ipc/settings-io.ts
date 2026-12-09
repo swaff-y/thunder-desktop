@@ -17,7 +17,7 @@
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { ThunderSettings } from '../../shared/settings'
+import { isThemePreference, type ThunderSettings } from '../../shared/settings'
 
 export type { ThunderSettings }
 
@@ -62,7 +62,8 @@ function coerce(partial: Partial<ThunderSettings>, defaults: ThunderSettings): T
     requireTouchIdOnLaunch:
       typeof partial.requireTouchIdOnLaunch === 'boolean'
         ? partial.requireTouchIdOnLaunch
-        : defaults.requireTouchIdOnLaunch
+        : defaults.requireTouchIdOnLaunch,
+    theme: isThemePreference(partial.theme) ? partial.theme : defaults.theme
   }
   if (typeof partial.userAgent === 'string' && partial.userAgent.length > 0) {
     out.userAgent = partial.userAgent

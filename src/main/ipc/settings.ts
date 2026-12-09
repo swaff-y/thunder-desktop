@@ -13,10 +13,13 @@ import {
   DEFAULT_CONTEXT_URL,
   DEFAULT_DEV_API_URL,
   DEFAULT_DEV_CONTEXT_URL,
+  DEFAULT_THEME_PREFERENCE,
+  isThemePreference,
   LEGACY_DEV_API_URL,
   LEGACY_PROD_API_URL,
   resolveDefaultApiUrl,
   resolveDefaultContextUrl,
+  type ThemePreference,
   type ThunderSettings
 } from '../../shared/settings'
 import {
@@ -65,7 +68,9 @@ export function defaults(): ThunderSettings {
       contextUrl: resolveDefaultContextUrl({ isPackaged: app.isPackaged, argv: process.argv }),
       chatEnabled: false,
       // TD-094: off, so upgrading never locks a user out of their own app.
-      requireTouchIdOnLaunch: false
+      requireTouchIdOnLaunch: false,
+      // TD-112: Original, so upgrading changes nothing.
+      theme: DEFAULT_THEME_PREFERENCE
     }
   }
   return cachedDefaults
@@ -98,22 +103,12 @@ export function resolveChatSettings(): Pick<ThunderSettings, 'chatEnabled'> {
   return { chatEnabled: readSettings(settingsPath(), defaults()).chatEnabled }
 }
 
-// The persistable keys and the type each one accepts. A table rather
-// than a list plus a special case, so adding a non-string field is a
-// one-line entry here instead of another branch in `isValidValue` —
-// and so a field added to `ThunderSettings` without a matching entry
-// fails to compile rather than silently becoming unsettable.
-const FIELD_TYPES: Record<keyof ThunderSettings, 'string' | 'boolean'> = {
-  apiUrl: 'string',
-  downloadFolder: 'string',
-  userAgent: 'string',
-  contextUrl: 'string',
-  chatEnabled: 'boolean',
-  requireTouchIdOnLaunch: 'boolean'
-}
-
-function isValidKey(key: unknown): key is keyof ThunderSettings {
-  return typeof key === 'string' && Object.hasOwn(FIELD_TYPES, key)
+/**
+ * TD-112: main-process only. The window's `backgroundColor` reads it before
+ * the renderer's first paint.
+ */
+export function resolveThemePreference(): ThemePreference {
+  return readSettings(settingsPath(), defaults()).theme
 }
 
 /**
@@ -131,6 +126,19 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function isBoolean(value: unknown): boolean {
+  return typeof value === 'boolean'
+}
+
+// The persistable keys and what each one accepts. A table rather than
+// a list plus special cases, so a field added to `ThunderSettings`
+// without a matching entry fails to compile instead of silently
+// becoming unsettable.
+//
 // Booleans must accept `false` — a truthiness or length check would
 // reject the chat toggle's off state outright. Strings must be
 // non-empty.
@@ -140,11 +148,22 @@ function isValidHttpUrl(value: string): boolean {
 // don't try to support `set('userAgent', undefined)` as a clear path. A
 // dedicated `settings:clear` channel would be the right shape if that's
 // ever needed.
+const FIELD_VALIDATORS: Record<keyof ThunderSettings, (value: unknown) => boolean> = {
+  apiUrl: isNonEmptyString,
+  downloadFolder: isNonEmptyString,
+  userAgent: isNonEmptyString,
+  contextUrl: (value) => isNonEmptyString(value) && isValidHttpUrl(value),
+  chatEnabled: isBoolean,
+  requireTouchIdOnLaunch: isBoolean,
+  theme: isThemePreference
+}
+
+function isValidKey(key: unknown): key is keyof ThunderSettings {
+  return typeof key === 'string' && Object.hasOwn(FIELD_VALIDATORS, key)
+}
+
 function isValidValue(key: keyof ThunderSettings, value: unknown): boolean {
-  if (FIELD_TYPES[key] === 'boolean') return typeof value === 'boolean'
-  if (typeof value !== 'string' || value.length === 0) return false
-  if (key === 'contextUrl') return isValidHttpUrl(value)
-  return true
+  return FIELD_VALIDATORS[key](value)
 }
 
 export function registerSettingsHandlers(): void {

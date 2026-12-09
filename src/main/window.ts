@@ -1,8 +1,10 @@
-import { app, BrowserWindow, Menu, screen } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, screen } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { buildMenu } from './menu'
+import { resolveThemePreference } from './ipc/settings'
+import { resolveTheme, THEME_BACKGROUND } from '../shared/settings'
 import {
   clampToVisibleDisplay,
   MIN_WINDOW_HEIGHT,
@@ -97,6 +99,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     show: false,
+    backgroundColor: THEME_BACKGROUND[resolveTheme(resolveThemePreference(), nativeTheme.shouldUseDarkColors)],
     autoHideMenuBar: true,
     titleBarStyle: 'hiddenInset',
     // macOS reads the dock icon from the bundled .icns and ignores

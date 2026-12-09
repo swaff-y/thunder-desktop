@@ -69,7 +69,7 @@ export default function TopBar({ onLogout, onAskCatalogue }: TopBarProps) {
           background: var(--color-accent);
           border: none;
           border-radius: var(--radius-md);
-          color: var(--color-text-on-accent);
+          color: var(--color-white-text);
           cursor: pointer;
           font-size: var(--text-body-sm);
           font-weight: var(--weight-medium);

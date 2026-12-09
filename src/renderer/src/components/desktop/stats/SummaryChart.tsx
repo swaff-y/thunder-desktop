@@ -57,24 +57,24 @@ export default function SummaryChart({ title, entityType, eventType }: SummaryCh
         ) : (
           <ResponsiveContainer width="100%" height={320}>
             <LineChart data={points} margin={{ top: 16, right: 24, left: 0, bottom: 8 }}>
-              <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" />
               <XAxis
                 dataKey="x"
                 tickFormatter={formatDate}
-                stroke="#94a3b8"
-                tick={{ fill: "#94a3b8", fontSize: 12 }}
+                stroke="var(--color-text-muted)"
+                tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
               />
               <YAxis
-                stroke="#94a3b8"
-                tick={{ fill: "#94a3b8", fontSize: 12 }}
+                stroke="var(--color-text-muted)"
+                tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
                 allowDecimals={false}
               />
               <Tooltip
                 contentStyle={{
-                  background: "#1e293b",
-                  border: "1px solid #334155",
+                  background: "var(--color-surface)",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 6,
-                  color: "#f1f5f9",
+                  color: "var(--color-text)",
                 }}
                 labelFormatter={formatDate}
               />
@@ -82,7 +82,7 @@ export default function SummaryChart({ title, entityType, eventType }: SummaryCh
                 type="monotone"
                 dataKey="count"
                 name={title}
-                stroke="#0ea5e9"
+                stroke="var(--color-accent)"
                 strokeWidth={2}
                 dot={false}
                 activeDot={{ r: 5 }}

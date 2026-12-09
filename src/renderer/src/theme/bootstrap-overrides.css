@@ -6,6 +6,12 @@ body {
   min-height: 100vh;
 }
 
+/* Until the theme bootstrap sets data-theme, leave the page unpainted so the
+   window's backgroundColor (the saved theme) shows instead of Original. */
+:root:not([data-theme]) body {
+  background: transparent;
+}
+
 /* ─── Cards ─── */
 .card {
   background: var(--color-surface);
@@ -23,7 +29,7 @@ body {
 .btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-white-text);
   border-radius: var(--radius-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-wide);
@@ -46,9 +52,10 @@ body {
 .btn-danger {
   background: var(--color-cta);
   border-color: var(--color-cta);
-  color: #fff;
+  color: var(--color-white-text);
   border-radius: var(--radius-xl);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
   box-shadow: var(--shadow-button);
   padding: 10px var(--space-md);
 }
@@ -70,18 +77,20 @@ body {
   color: var(--color-accent);
   border-color: var(--color-accent);
   border-radius: var(--radius-xl);
+  letter-spacing: var(--tracking-wide);
   padding: 10px var(--space-md);
 }
 
 .btn-outline-primary:hover {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-white-text);
 }
 
 .btn-success {
   background: var(--color-success);
   border-color: var(--color-success);
   border-radius: var(--radius-xl);
+  letter-spacing: var(--tracking-wide);
 }
 
 /* ─── Form Controls ─── */
@@ -103,7 +112,11 @@ body {
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-accent-light);
-  box-shadow: 0 0 0 0.1rem rgba(14, 165, 233, 0.25);
+  box-shadow: 0 0 0 0.1rem color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+.form-text {
+  color: var(--color-text-muted);
 }
 
 /* ─── Navbar ─── */
@@ -114,7 +127,7 @@ body {
 
 /* ─── Offcanvas / Modal ─── */
 .offcanvas {
-  background: rgba(15, 23, 42, 0.8);
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid var(--color-border);

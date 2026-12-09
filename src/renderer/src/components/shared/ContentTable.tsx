@@ -442,7 +442,7 @@ const editStyles = `
     align-items: center;
     gap: 4px;
     padding: 2px var(--space-sm);
-    background: rgba(14, 165, 233, 0.15);
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent-light);
     border-radius: var(--radius-full);
     font-size: var(--text-caption);

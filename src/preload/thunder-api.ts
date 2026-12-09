@@ -594,8 +594,7 @@ export const thunderApi: ThunderApi = {
   },
   shell: {
     openExternal: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenExternal, url),
-    openInHaloBrowser: (url) =>
-      ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser, url)
+    openInHaloBrowser: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser, url)
   },
   dialog: {
     openDirectory: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.dialogOpenDirectory),

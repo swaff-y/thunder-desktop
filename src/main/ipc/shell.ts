@@ -11,8 +11,6 @@
  * here because this path serves user-clicked links inside the embedded
  * browser (where `mailto:`/`tel:` are legitimate), not the chrome's
  * own window-open handler.
- *
- * TD-110: chat image tiles go to halo-browser through {@link openInHaloBrowser}.
  */
 
 import { ipcMain, shell } from 'electron'
@@ -45,10 +43,8 @@ export function openExternalIfAllowed(rawUrl: string): boolean {
 const HALO_BROWSER_OPEN = 'halo-browser://open?url='
 
 /**
- * The renderer supplies only the page URL. Main builds the `halo-browser:`
- * URL itself, so a compromised renderer cannot aim the scheme at anything
- * but an http(s) page. `openExternal` rejects when no app has registered
- * the scheme, which is the cue to fall back to the OS default browser.
+ * `openExternal` rejects when no app has registered the scheme, which is
+ * the cue to fall back to the OS default browser.
  */
 export async function openInHaloBrowser(rawUrl: string): Promise<boolean> {
   const url = parseAllowedUrl(rawUrl, WEB_SCHEMES)

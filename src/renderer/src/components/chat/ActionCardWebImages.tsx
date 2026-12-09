@@ -64,8 +64,6 @@ function sourceLadder(candidate: WebImageCandidate): string[] {
  * The hosts are strangers' and rot on their own schedule, so a tile that
  * cannot load falls to its next source, and one with none left removes
  * itself and lets the grid close up around it.
- *
- * TD-110: a tile opens in the separate halo-browser app, not in this app.
  */
 export default function ActionCardWebImages({
   action,
@@ -189,14 +187,8 @@ function WebImageTile({ candidate }: { candidate: WebImageCandidate }): React.JS
     setRung((current) => (current === rung ? current + 1 : current));
   }
 
-  /**
-   * TD-110: a stranger's URL never navigates the renderer — main hands it
-   * to halo-browser, or to the OS browser when that is not installed.
-   */
   function handleOpen(): void {
-    window.thunder?.shell.openInHaloBrowser(candidate.imageUrl).catch(() => {
-      // Main logs a blocked URL; a click has nothing to show for it.
-    });
+    void window.thunder?.shell.openInHaloBrowser(candidate.imageUrl);
   }
 
   if (src === undefined) return null;

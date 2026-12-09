@@ -1,9 +1,3 @@
-/**
- * TD-110: `openInHaloBrowser` hands an http(s) URL to halo-browser and
- * falls back to the OS default browser. `electron` is mocked at the module
- * boundary, as in dialog.test.ts.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const openExternalMock = vi.fn()

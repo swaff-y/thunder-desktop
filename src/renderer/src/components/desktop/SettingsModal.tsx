@@ -421,7 +421,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           outline-offset: -2px;
         }
         .settings-notice {
-          background: rgba(59, 130, 246, 0.12);
+          background: color-mix(in srgb, var(--color-accent) 12%, transparent);
           border: 1px solid var(--color-accent);
           color: var(--color-text);
           font-size: var(--text-body-sm);

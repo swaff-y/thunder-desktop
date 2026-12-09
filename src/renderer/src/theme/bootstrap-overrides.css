@@ -6,6 +6,12 @@ body {
   min-height: 100vh;
 }
 
+/* Until the theme bootstrap sets data-theme, leave the page unpainted so the
+   window's backgroundColor (the saved theme) shows instead of Original. */
+:root:not([data-theme]) body {
+  background: transparent;
+}
+
 /* ─── Cards ─── */
 .card {
   background: var(--color-surface);

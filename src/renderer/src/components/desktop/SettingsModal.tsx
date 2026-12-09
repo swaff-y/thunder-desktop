@@ -5,10 +5,11 @@ import { CHAT_ENABLED_KEY } from "../../hooks/useSettings";
 import { forgetTouchIdPassword, useBiometricStatus } from "../../hooks/useBiometric";
 import { useTheme } from "../../hooks/useTheme";
 import {
-  THEME_PREFERENCES,
+  DEFAULT_THEME_PREFERENCE,
   type ThemePreference,
   type ThunderSettings,
 } from "../../../../shared/settings";
+import ThemePicker from "./ThemePicker";
 
 interface SettingsModalProps {
   show: boolean;
@@ -21,13 +22,6 @@ interface SettingsModalProps {
  */
 export const OPEN_SETTINGS_EVENT = "thunder:open-settings";
 
-const THEME_LABELS: Record<ThemePreference, string> = {
-  system: "System",
-  original: "Original",
-  light: "Light",
-  dark: "Dark",
-};
-
 interface FormState {
   apiUrl: string;
   downloadFolder: string;
@@ -35,7 +29,6 @@ interface FormState {
   contextUrl: string;
   chatEnabled: boolean;
   requireTouchIdOnLaunch: boolean;
-  theme: ThemePreference;
 }
 
 const EMPTY_FORM: FormState = {
@@ -45,7 +38,6 @@ const EMPTY_FORM: FormState = {
   contextUrl: "",
   chatEnabled: false,
   requireTouchIdOnLaunch: false,
-  theme: "original",
 };
 
 /**
@@ -75,9 +67,11 @@ function isValidUrl(value: string): boolean {
 
 export default function SettingsModal({ show, onHide }: SettingsModalProps): React.JSX.Element {
   const { preference, setPreference } = useTheme();
-  // Seeded from the live preference so a Cancel before the saved settings
-  // load restores what is on screen rather than Original.
-  const [initial, setInitial] = useState<FormState>(() => ({ ...EMPTY_FORM, theme: preference }));
+  const [initial, setInitial] = useState<FormState>(EMPTY_FORM);
+  // The picker previews through the context, so the saved theme is kept apart
+  // for Cancel. Seeded from the live preference, which bootstrapTheme set from
+  // the saved one, so a Cancel before the settings load restores it.
+  const [savedTheme, setSavedTheme] = useState<ThemePreference>(preference);
   const [form, setForm] = useState<FormState>(initial);
   const [urlError, setUrlError] = useState<string>("");
   const [folderError, setFolderError] = useState<string>("");
@@ -105,10 +99,10 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         contextUrl: settings.contextUrl ?? "",
         chatEnabled: settings.chatEnabled ?? false,
         requireTouchIdOnLaunch: settings.requireTouchIdOnLaunch ?? false,
-        theme: settings.theme ?? "original",
       };
       setInitial(next);
       setForm(next);
+      setSavedTheme(settings.theme ?? DEFAULT_THEME_PREFERENCE);
     })();
     return () => {
       cancelled = true;
@@ -142,7 +136,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         form.requireTouchIdOnLaunch,
         initial.requireTouchIdOnLaunch,
       );
-      await saveIfChanged("theme", form.theme, initial.theme);
+      await saveIfChanged("theme", preference, savedTheme);
       // TD-056: Home reads this at mount, and the modal closes over a Home
       // that never unmounted — without this the toggle looks like a no-op.
       if (form.chatEnabled !== initial.chatEnabled) {
@@ -152,6 +146,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
       const saved: FormState = { ...form, contextUrl };
       setForm(saved);
       setInitial(saved);
+      setSavedTheme(preference);
       if (apiUrlChanged) {
         setNotice("API base URL updated. Reload to take effect.");
       } else {
@@ -164,14 +159,9 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
     }
   };
 
-  const handleThemeChange = (theme: ThemePreference) => {
-    setForm((f) => ({ ...f, theme }));
-    setPreference(theme);
-  };
-
   /** Dismissing without saving drops the theme previewed in the picker. */
   const handleCancel = () => {
-    setPreference(initial.theme);
+    setPreference(savedTheme);
     onHide();
   };
 
@@ -236,24 +226,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           <fieldset className="settings-section">
             <legend className="settings-legend">Appearance</legend>
 
-            <div className="theme-picker">
-              {THEME_PREFERENCES.map((value) => (
-                <label
-                  key={value}
-                  className={`theme-segment ${form.theme === value ? "selected" : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="theme"
-                    value={value}
-                    checked={form.theme === value}
-                    onChange={() => handleThemeChange(value)}
-                    className="visually-hidden"
-                  />
-                  {THEME_LABELS[value]}
-                </label>
-              ))}
-            </div>
+            <ThemePicker value={preference} onChange={setPreference} />
           </fieldset>
 
           <Form.Group className="mb-3">
@@ -392,33 +365,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
           padding: 0 var(--space-xs, 0.25rem);
           font-size: var(--text-body-sm);
           font-weight: 600;
-        }
-        .theme-picker {
-          display: flex;
-          border: 1px solid var(--color-accent);
-          border-radius: var(--radius-lg);
-          overflow: hidden;
-        }
-        .theme-segment {
-          flex: 1;
-          padding: 10px 4px;
-          text-align: center;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-semibold);
-          color: var(--color-accent);
-          cursor: pointer;
-          white-space: nowrap;
-        }
-        .theme-segment.selected {
-          background: var(--color-accent);
-          color: var(--color-white-text);
-        }
-        .theme-segment:active:not(.selected) {
-          opacity: 0.7;
-        }
-        .theme-segment:has(:focus-visible) {
-          outline: 2px solid var(--color-accent-light);
-          outline-offset: -2px;
         }
         .settings-notice {
           background: color-mix(in srgb, var(--color-accent) 12%, transparent);

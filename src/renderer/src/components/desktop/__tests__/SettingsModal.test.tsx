@@ -222,3 +222,32 @@ describe("the Appearance picker (TD-112)", () => {
     expect(appliedTheme()).toBe("original");
   });
 });
+
+describe("the Appearance picker around load and save (TD-112)", () => {
+  const appliedTheme = (): string | undefined => document.documentElement.dataset.theme;
+
+  it("keeps a theme previewed before the settings load, and Save still persists it", async () => {
+    let resolveSettings: (settings: ThunderSettings) => void = () => {};
+    window.thunder = {
+      settings: {
+        getAll: vi.fn(() => new Promise<ThunderSettings>((resolve) => (resolveSettings = resolve))),
+        set: settingsSet,
+      },
+      auth: { biometric: { prompt, forget, status: vi.fn() } },
+    } as unknown as typeof window.thunder;
+    render(
+      <ThemeProvider initialPreference="original">
+        <SettingsModal show onHide={onHide} />
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    resolveSettings(SETTINGS);
+    await waitFor(() => expect(screen.getByDisplayValue(SETTINGS.apiUrl)).toBeInTheDocument());
+
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    expect(appliedTheme()).toBe("dark");
+    save();
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledWith("theme", "dark"));
+  });
+});

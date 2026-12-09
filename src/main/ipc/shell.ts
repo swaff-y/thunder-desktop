@@ -17,19 +17,44 @@ import { ipcMain, shell } from 'electron'
 import { THUNDER_IPC_CHANNELS } from '../../preload/thunder-api'
 
 const ALLOWED_EXTERNAL_SCHEMES = new Set(['https:', 'http:', 'mailto:', 'tel:'])
+const WEB_SCHEMES = new Set(['https:', 'http:'])
 
-export function openExternalIfAllowed(rawUrl: string): boolean {
+function parseAllowedUrl(rawUrl: string, allowed: ReadonlySet<string>): URL | null {
+  let url: URL
   try {
-    const { protocol } = new URL(rawUrl)
-    if (ALLOWED_EXTERNAL_SCHEMES.has(protocol)) {
-      void shell.openExternal(rawUrl)
-      return true
-    }
-    console.warn(`[shell] blocked external navigation to disallowed scheme: ${protocol}`)
-    return false
+    url = new URL(rawUrl)
   } catch {
     console.warn(`[shell] blocked external navigation to unparseable URL: ${rawUrl}`)
-    return false
+    return null
+  }
+  if (!allowed.has(url.protocol)) {
+    console.warn(`[shell] blocked external navigation to disallowed scheme: ${url.protocol}`)
+    return null
+  }
+  return url
+}
+
+export function openExternalIfAllowed(rawUrl: string): boolean {
+  if (parseAllowedUrl(rawUrl, ALLOWED_EXTERNAL_SCHEMES) === null) return false
+  void shell.openExternal(rawUrl)
+  return true
+}
+
+const HALO_BROWSER_OPEN = 'halo-browser://open?url='
+
+/**
+ * `openExternal` rejects when no app has registered the scheme, which is
+ * the cue to fall back to the OS default browser.
+ */
+export async function openInHaloBrowser(rawUrl: string): Promise<boolean> {
+  const url = parseAllowedUrl(rawUrl, WEB_SCHEMES)
+  if (url === null) return false
+  try {
+    await shell.openExternal(HALO_BROWSER_OPEN + encodeURIComponent(url.href))
+    return true
+  } catch (error) {
+    console.warn('[shell] halo-browser did not open, falling back to the default browser', error)
+    return openExternalIfAllowed(url.href)
   }
 }
 
@@ -39,5 +64,11 @@ export function registerShellHandlers(): void {
       throw new Error('[shell] open-external requires a non-empty string URL')
     }
     return openExternalIfAllowed(url)
+  })
+  ipcMain.handle(THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser, async (_event, url: unknown) => {
+    if (typeof url !== 'string' || url.length === 0) {
+      throw new Error('[shell] open-in-halo-browser requires a non-empty string URL')
+    }
+    return openInHaloBrowser(url)
   })
 }

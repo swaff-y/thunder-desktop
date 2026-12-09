@@ -4,7 +4,6 @@ import {
   type ChatAction,
   type WebImageCandidate,
 } from "@swaff-y/thunder-chat-core";
-import { useOpenInBrowserTab } from "../../browser/BrowserNavContext";
 
 /** TC-031 returns five; the grid is laid out for that and no more. */
 const MAX_TILES = 5;
@@ -65,8 +64,6 @@ function sourceLadder(candidate: WebImageCandidate): string[] {
  * The hosts are strangers' and rot on their own schedule, so a tile that
  * cannot load falls to its next source, and one with none left removes
  * itself and lets the grid close up around it.
- *
- * TD-080: a tile opens in this app's own Browser tab, not the OS browser.
  */
 export default function ActionCardWebImages({
   action,
@@ -181,7 +178,6 @@ export default function ActionCardWebImages({
  */
 function WebImageTile({ candidate }: { candidate: WebImageCandidate }): React.JSX.Element | null {
   const [rung, setRung] = useState(0);
-  const openInBrowserTab = useOpenInBrowserTab();
 
   const sources = sourceLadder(candidate);
   const src = sources[rung];
@@ -191,13 +187,8 @@ function WebImageTile({ candidate }: { candidate: WebImageCandidate }): React.JS
     setRung((current) => (current === rung ? current + 1 : current));
   }
 
-  /**
-   * TD-080: a stranger's URL still never navigates the renderer — it goes
-   * to the Browser tab's sandboxed <webview>, which is where the app's
-   * Back button, TD-047's Save image and TD-026's download folder live.
-   */
   function handleOpen(): void {
-    openInBrowserTab(candidate.imageUrl);
+    void window.thunder?.shell.openInHaloBrowser(candidate.imageUrl);
   }
 
   if (src === undefined) return null;

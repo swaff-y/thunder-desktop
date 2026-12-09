@@ -111,25 +111,6 @@ export function resolveThemePreference(): ThemePreference {
   return readSettings(settingsPath(), defaults()).theme
 }
 
-// The persistable keys and the type each one accepts. A table rather
-// than a list plus a special case, so adding a non-string field is a
-// one-line entry here instead of another branch in `isValidValue` —
-// and so a field added to `ThunderSettings` without a matching entry
-// fails to compile rather than silently becoming unsettable.
-const FIELD_TYPES: Record<keyof ThunderSettings, 'string' | 'boolean' | 'theme'> = {
-  apiUrl: 'string',
-  downloadFolder: 'string',
-  userAgent: 'string',
-  contextUrl: 'string',
-  chatEnabled: 'boolean',
-  requireTouchIdOnLaunch: 'boolean',
-  theme: 'theme'
-}
-
-function isValidKey(key: unknown): key is keyof ThunderSettings {
-  return typeof key === 'string' && Object.hasOwn(FIELD_TYPES, key)
-}
-
 /**
  * `contextUrl` is an outbound request target, so it is validated here
  * and not only in the Settings modal — the renderer's check is a UX
@@ -145,6 +126,19 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function isBoolean(value: unknown): boolean {
+  return typeof value === 'boolean'
+}
+
+// The persistable keys and what each one accepts. A table rather than
+// a list plus special cases, so a field added to `ThunderSettings`
+// without a matching entry fails to compile instead of silently
+// becoming unsettable.
+//
 // Booleans must accept `false` — a truthiness or length check would
 // reject the chat toggle's off state outright. Strings must be
 // non-empty.
@@ -154,12 +148,22 @@ function isValidHttpUrl(value: string): boolean {
 // don't try to support `set('userAgent', undefined)` as a clear path. A
 // dedicated `settings:clear` channel would be the right shape if that's
 // ever needed.
+const FIELD_VALIDATORS: Record<keyof ThunderSettings, (value: unknown) => boolean> = {
+  apiUrl: isNonEmptyString,
+  downloadFolder: isNonEmptyString,
+  userAgent: isNonEmptyString,
+  contextUrl: (value) => isNonEmptyString(value) && isValidHttpUrl(value),
+  chatEnabled: isBoolean,
+  requireTouchIdOnLaunch: isBoolean,
+  theme: isThemePreference
+}
+
+function isValidKey(key: unknown): key is keyof ThunderSettings {
+  return typeof key === 'string' && Object.hasOwn(FIELD_VALIDATORS, key)
+}
+
 function isValidValue(key: keyof ThunderSettings, value: unknown): boolean {
-  if (FIELD_TYPES[key] === 'boolean') return typeof value === 'boolean'
-  if (FIELD_TYPES[key] === 'theme') return isThemePreference(value)
-  if (typeof value !== 'string' || value.length === 0) return false
-  if (key === 'contextUrl') return isValidHttpUrl(value)
-  return true
+  return FIELD_VALIDATORS[key](value)
 }
 
 export function registerSettingsHandlers(): void {

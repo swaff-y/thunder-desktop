@@ -109,6 +109,10 @@ body {
   box-shadow: 0 0 0 0.1rem color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
 
+.form-text {
+  color: var(--color-text-muted);
+}
+
 /* ─── Navbar ─── */
 .navbar {
   background: var(--color-surface);

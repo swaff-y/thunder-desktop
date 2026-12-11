@@ -59,8 +59,7 @@ async function persist(
  * revoked or minted for another client, and 400 when the body is missing
  * the token — our own bug, and not retryable into working. TD-113: 403 is
  * HALO-310 refusing the account for Thunder, which a retry cannot change.
- * Everything
- * else (500 for throttling and `ClientNotConfigured`, no response at all
+ * Everything else (500 for throttling and `ClientNotConfigured`, no response at all
  * for offline/DNS/timeout, a thrown TypeError from this module) is
  * transient: keep the record and let the next request try again.
  */

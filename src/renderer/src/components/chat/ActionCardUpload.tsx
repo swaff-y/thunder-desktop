@@ -47,10 +47,10 @@ function rejectionFor(file: File): string | undefined {
  * Halo refuses an upload for a subject that is mid-pipeline — and minting is
  * itself what puts one there, so an attempt that dies after minting turns
  * every retry into a guaranteed 400. thunder-context mints on the card's
- * behalf (TD-114) but the pipeline it triggers is the same. This `GET` is allowed where the mint is
- * not because **reading is not destructive**: it is the only way to know
- * before writing, and the file's other comments all argue for touching
- * nothing.
+ * behalf (TD-114), but the pipeline it triggers is the same. This `GET` is
+ * allowed where the mint is not because **reading is not destructive**: it
+ * is the only way to know before writing, and the file's other comments all
+ * argue for touching nothing.
  *
  * The cadence is the package's, so the card and `createUploadFlow`'s own
  * post-upload poll wait the same way.
@@ -90,10 +90,10 @@ async function readyToMint(
  * it run by `createUploadFlow` (TCC-011).
  *
  * The card is handed a target and never a URL, because minting one is not a
- * read. Thunder-context's mint (`POST /v1/turns/:tid/upload`, TD-114) has
- * Halo clear the picture and bump `image_version` before a byte arrives, so nothing here touches the network
- * until someone has chosen a file — and it confirms first when there is
- * something to destroy.
+ * read. thunder-context's mint (`POST /v1/turns/:tid/upload`, TD-114) has
+ * Halo clear the picture and bump `image_version` before a byte arrives, so
+ * nothing here touches the network until someone has chosen a file — and it
+ * confirms first when there is something to destroy.
  */
 export default function ActionCardUpload({
   action,
@@ -102,9 +102,6 @@ export default function ActionCardUpload({
   action: ChatAction;
   turnId: string | undefined;
 }): React.JSX.Element | null {
-  // HALO-280: a webscene's pictures are its record's, and halo has no
-  // `POST /v1/webscene/{id}/upload` for this card to call.
-  if (action.target?.entityType === "webscene") return null;
   const card = toUploadCard(action, turnId);
   if (card === undefined) return null;
   return <UploadCardBody card={card} />;

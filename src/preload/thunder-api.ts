@@ -292,6 +292,9 @@ export interface ThunderBiometricStatus {
  * - `rejected` — Halo refused the password (401). It has been forgotten,
  *   because prompting for a biometric that cannot work is worse than
  *   asking for a password.
+ * - `refused` — Halo refused the account for Thunder (403, TD-113), with its
+ *   own sentence in `message`. The password has been forgotten, as for
+ *   `rejected`.
  * - `transient` — a 5xx, or no response at all. Says nothing about the
  *   password, so the password is kept.
  * - `unavailable` — no sensor, no `safeStorage`, or nothing remembered.
@@ -299,6 +302,7 @@ export interface ThunderBiometricStatus {
 export type ThunderBiometricUnlockResult =
   | { ok: true; token: string; apiKey: string }
   | { ok: false; failure: 'cancelled' | 'rejected' | 'transient' | 'unavailable' }
+  | { ok: false; failure: 'refused'; message: string }
 
 /**
  * TD-022: shape of the event the main process pushes whenever the

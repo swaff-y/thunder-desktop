@@ -21,6 +21,7 @@
 import axios from "axios";
 import { API_URL } from "../config/env";
 import { setCachedCreds } from "./client";
+import { HALO_APP, refusalMessage } from "../../../shared/halo-app";
 import type { LoginResponse, RefreshResponse } from "../types";
 
 export interface FreshCreds {
@@ -56,16 +57,46 @@ async function persist(
  *
  * HALO-269 §3 answers a refresh with 401 when the token is expired,
  * revoked or minted for another client, and 400 when the body is missing
- * the token — our own bug, and not retryable into working. Everything
- * else (500 for throttling and `ClientNotConfigured`, no response at all
- * for offline/DNS/timeout, a thrown TypeError from this module) is
- * transient: keep the record and let the next request try again.
+ * the token — our own bug, and not retryable into working. TD-113: a 403
+ * carrying Halo's own failure envelope is HALO-310 refusing the account for
+ * Thunder, which a retry cannot change. Everything else (500 for throttling
+ * and `ClientNotConfigured`, a gateway 403, no response at all for
+ * offline/DNS/timeout, a thrown TypeError from this module) is transient:
+ * keep the record and let the next request try again.
  */
 export function isSessionEnded(error: unknown): boolean {
   if (error instanceof Error && error.name === "ReauthUnavailable") return true;
   if (!axios.isAxiosError(error)) return false;
   const status = error.response?.status;
-  return status === 401 || status === 400;
+  return status === 401 || status === 400 || signInRefusal(error) !== null;
+}
+
+/** TD-113: Halo's own sentence for a 403 on login or refresh, else null. */
+export function signInRefusal(error: unknown): string | null {
+  if (!axios.isAxiosError(error) || error.response?.status !== 403) return null;
+  return refusalMessage(error.response.data);
+}
+
+let pendingNotice: string | null = null;
+
+/**
+ * The refusal that ended the session, for the login screen it lands on.
+ * Read, not consumed: React StrictMode runs state initialisers twice.
+ */
+export function sessionEndedNotice(): string | null {
+  return pendingNotice;
+}
+
+export function clearSessionEndedNotice(): void {
+  pendingNotice = null;
+}
+
+/**
+ * Called where a session ends, so the login screen it lands on can say why.
+ * Overwrites: a session that ended for another reason clears a stale notice.
+ */
+export function noteSessionEnded(error: unknown): void {
+  pendingNotice = signInRefusal(error);
 }
 
 export async function reauthenticate(): Promise<FreshCreds> {
@@ -78,7 +109,7 @@ export async function reauthenticate(): Promise<FreshCreds> {
 
   const response = await axios.post<RefreshResponse>(
     `${API_URL}v1/refresh`,
-    { refresh_token: stored.refreshToken },
+    { refresh_token: stored.refreshToken, app: HALO_APP },
     { headers: JSON_HEADERS }
   );
 
@@ -109,7 +140,7 @@ export async function migratePasswordToRefreshToken(
 ): Promise<FreshCreds> {
   const response = await axios.post<LoginResponse>(
     `${API_URL}v1/login`,
-    { email, password },
+    { email, password, app: HALO_APP },
     { headers: JSON_HEADERS }
   );
 

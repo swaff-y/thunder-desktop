@@ -6,8 +6,10 @@
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThunderBiometricStatus } from "../../../../preload/thunder-api";
+import { clearSessionEndedNotice, noteSessionEnded } from "../../api/auth";
+import { statusFailure } from "../../api/__tests__/axios-failures";
 
 const login = vi.fn(async () => {});
 const loginWithBiometric = vi.fn();
@@ -40,6 +42,7 @@ beforeEach(() => {
   status = { supported: true, remembered: false };
   login.mockReset().mockResolvedValue(undefined);
   loginWithBiometric.mockReset();
+  clearSessionEndedNotice();
   navigate.mockReset();
   invalidateQueries.mockReset().mockResolvedValue(undefined);
   remember = vi.fn(async () => true);
@@ -49,12 +52,14 @@ beforeEach(() => {
 });
 
 /** Fills the form and submits it, optionally checking the opt-in first. */
-async function signIn(options: { optIn?: boolean } = {}): Promise<void> {
+async function signIn(
+  options: { optIn?: boolean; email?: string; password?: string } = {}
+): Promise<void> {
   fireEvent.change(screen.getByPlaceholderText("Email"), {
-    target: { value: "kyle@example.com" },
+    target: { value: options.email ?? "kyle@example.com" },
   });
   fireEvent.change(screen.getByPlaceholderText("Password"), {
-    target: { value: "hunter2" },
+    target: { value: options.password ?? "hunter2" },
   });
   if (options.optIn) {
     fireEvent.click(screen.getByLabelText("Remember my password for Touch ID"));
@@ -62,6 +67,10 @@ async function signIn(options: { optIn?: boolean } = {}): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
   await waitFor(() => expect(login).toHaveBeenCalled());
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("the opt-in", () => {
   it("is not rendered where Touch ID is unavailable", () => {
@@ -172,5 +181,53 @@ describe("the unlock button", () => {
 
     expect(await screen.findByText(/try again in a moment/i)).toBeInTheDocument();
     expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+});
+
+describe("a refused account (TD-113)", () => {
+  const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+  const HALO_REFUSAL = { status: "fail", statusCode: 403, message: MAINTENANCE };
+
+  it("shows Halo's sentence on a 403 login and stays on the login screen", async () => {
+    login.mockRejectedValue(statusFailure(403, undefined, HALO_REFUSAL));
+    render(<Login />);
+
+    await signIn({ email: "admin@example.com" });
+
+    expect(await screen.findByText(MAINTENANCE)).toBeInTheDocument();
+    expect(screen.queryByText("Invalid email or password")).not.toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("still says invalid for a wrong password", async () => {
+    login.mockRejectedValue(statusFailure(401));
+    render(<Login />);
+
+    await signIn({ password: "nope" });
+
+    expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
+  });
+
+  it("shows the sentence that ended the session when it mounts, tied to both fields", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
+
+    render(<Login />);
+
+    expect(screen.getByText(MAINTENANCE)).toBeInTheDocument();
+    for (const field of [screen.getByPlaceholderText("Email"), screen.getByPlaceholderText("Password")]) {
+      expect(field).toHaveAccessibleDescription(MAINTENANCE);
+      expect(field).toBeInvalid();
+    }
+  });
+
+  it("shows a refused unlock's sentence and refreshes the Touch ID status", async () => {
+    status = { supported: true, remembered: true };
+    loginWithBiometric.mockResolvedValue({ ok: false, failure: "refused", message: MAINTENANCE });
+
+    render(<Login />);
+    fireEvent.click(screen.getByRole("button", { name: "Unlock with Touch ID" }));
+
+    expect(await screen.findByText(MAINTENANCE)).toBeInTheDocument();
+    expect(invalidateQueries).toHaveBeenCalled();
   });
 });

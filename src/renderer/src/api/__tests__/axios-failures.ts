@@ -14,14 +14,15 @@ function config(): InternalAxiosRequestConfig {
 /** A response with a status: what Halo answers a bad or refused call with. */
 export function statusFailure(
   status: number,
-  requestConfig: InternalAxiosRequestConfig = config()
+  requestConfig: InternalAxiosRequestConfig = config(),
+  data: unknown = {}
 ): AxiosError {
   return new AxiosError(
     `Request failed with status code ${status}`,
     "ERR_BAD_REQUEST",
     requestConfig,
     null,
-    { status, statusText: "", data: {}, headers: {}, config: requestConfig }
+    { status, statusText: "", data, headers: {}, config: requestConfig }
   );
 }
 

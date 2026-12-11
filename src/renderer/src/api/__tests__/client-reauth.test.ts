@@ -13,6 +13,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { ThunderStoredAuthCredentials } from "../../../../preload/thunder-api";
+import { clearSessionEndedNotice, sessionEndedNotice } from "../auth";
 import client, { resetClientGuards, setCachedCreds } from "../client";
 import { statusFailure, transportFailure } from "./axios-failures";
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   window.location.hash = "#/records";
   setCachedCreds({ token: "expired-access", apiKey: "old-key" });
   resetClientGuards();
+  clearSessionEndedNotice();
   client.defaults.adapter = async (config) => {
     requests.push(config);
     if (plan.shift() === "401") throw statusFailure(401, config);
@@ -93,6 +95,31 @@ describe("401 interceptor", () => {
     await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
     expect(clear).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears and redirects with the server's sentence when the refresh is refused (403)", async () => {
+    const message = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+    plan = ["401"];
+    refresh.mockRejectedValue(
+      statusFailure(403, undefined, { status: "fail", statusCode: 403, message })
+    );
+
+    await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
+
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe("#/login");
+    expect(sessionEndedNotice()).toBe(message);
+  });
+
+  it("does not clear when a gateway answers the refresh with a bare 403", async () => {
+    plan = ["401"];
+    refresh.mockRejectedValue(statusFailure(403, undefined, { message: "Forbidden" }));
+
+    await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
+
+    expect(clear).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/records");
+    expect(sessionEndedNotice()).toBeNull();
   });
 
   it("clears when the refresh body was malformed (400)", async () => {

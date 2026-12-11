@@ -7,6 +7,7 @@ import {
   storeLoginForTouchId,
   useBiometricStatus,
 } from "../hooks/useBiometric";
+import { sessionEndedNotice, signInRefusal } from "../api/auth";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 
 /**
@@ -25,7 +26,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [staySignedIn, setStaySignedIn] = useState(true);
   const [rememberForTouchId, setRememberForTouchId] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => sessionEndedNotice() ?? "");
   const [loading, setLoading] = useState(false);
   const { login, loginWithBiometric } = useAuth();
   const biometric = useBiometricStatus();
@@ -48,8 +49,8 @@ export default function Login() {
         }
       }
       navigate("/");
-    } catch {
-      setError("Invalid email or password");
+    } catch (err) {
+      setError(signInRefusal(err) ?? "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -66,11 +67,11 @@ export default function Login() {
       return;
     }
     if (result.failure === "cancelled") return;
-    if (result.failure === "rejected") {
+    if (result.failure === "rejected" || result.failure === "refused") {
       // Main has forgotten the password, so the button must go with it.
       await refreshBiometricStatus();
     }
-    setError(UNLOCK_MESSAGES[result.failure]);
+    setError(result.failure === "refused" ? result.message : UNLOCK_MESSAGES[result.failure]);
   };
 
   if (loading) {
@@ -102,6 +103,8 @@ export default function Login() {
                 placeholder="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={error ? true : undefined}
                 required
               />
             </Form.Group>
@@ -112,6 +115,8 @@ export default function Login() {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={error ? true : undefined}
                 required
               />
             </Form.Group>
@@ -144,7 +149,7 @@ export default function Login() {
               </Form.Group>
             )}
 
-            {error && <Alert className="login-error">{error}</Alert>}
+            {error && <Alert id="login-error" className="login-error">{error}</Alert>}
 
             <Button type="submit" className="btn-cta w-100" disabled={!email || !password}>
               Login

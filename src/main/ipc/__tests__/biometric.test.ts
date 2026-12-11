@@ -194,6 +194,49 @@ describe('unlock', () => {
     )
   })
 
+  it('says it is Thunder in the replayed login body', async () => {
+    await optIn()
+    await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)
+
+    const [, init] = fetchMock.mock.calls[0] as [string, { body: string }]
+    expect(JSON.parse(init.body)).toEqual({ ...LOGIN, app: 'thunder' })
+  })
+
+  it('forgets the password and passes on the sentence when Halo refuses the account', async () => {
+    await optIn()
+    const message = 'This is a maintenance account. Sign in to Thunder with a viewer account.'
+    fetchMock.mockResolvedValue(loginResponse({ status: 'fail', statusCode: 403, message }, 403))
+
+    expect(await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)).toEqual({
+      ok: false,
+      failure: 'refused',
+      message
+    })
+    expect(existsSync(BIOMETRIC_PATH)).toBe(false)
+  })
+
+  it('treats a gateway 403 as transient and keeps the password', async () => {
+    await optIn()
+    fetchMock.mockResolvedValue(loginResponse({ message: 'Forbidden' }, 403))
+
+    expect(await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)).toEqual({
+      ok: false,
+      failure: 'transient'
+    })
+    expect(existsSync(BIOMETRIC_PATH)).toBe(true)
+  })
+
+  it('falls back to a fixed sentence when the refusal carries no message', async () => {
+    await optIn()
+    fetchMock.mockResolvedValue(loginResponse({ status: 'fail', statusCode: 403 }, 403))
+
+    expect(await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)).toEqual({
+      ok: false,
+      failure: 'refused',
+      message: "This account can't sign in to Thunder."
+    })
+  })
+
   it('writes the credential record through auth-io', async () => {
     await optIn()
     await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)

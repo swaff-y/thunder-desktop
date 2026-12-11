@@ -24,6 +24,7 @@ import {
   type ThunderBiometricUnlockResult
 } from '../../preload/thunder-api'
 import { errorMessage } from '../../shared/errors'
+import { HALO_APP, refusalMessage } from '../../shared/halo-app'
 import { isPlainObject } from '../lib/json'
 import { safeStorageCrypto, writeAuthCredentials } from './auth'
 import { forget, has, recall, remember } from './biometric-store'
@@ -80,7 +81,9 @@ function isRememberRequest(value: unknown): value is { email: string; password: 
 /**
  * The replay. TD-093's failure split, reused rather than reinvented: a
  * 401 means the password is wrong, so forget it; anything else says
- * nothing about the password, so keep it.
+ * nothing about the password, so keep it. TD-113: a 403 is Halo refusing
+ * the account itself for Thunder, which no replay will change, so that is
+ * forgotten too and the server's sentence is passed on.
  */
 async function replayLogin(login: {
   email: string
@@ -91,7 +94,7 @@ async function replayLogin(login: {
     response = await fetch(`${resolveApiUrl()}v1/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(login)
+      body: JSON.stringify({ ...login, app: HALO_APP })
     })
   } catch {
     // Offline, DNS, timeout. Deliberately unlogged: the thrown error
@@ -102,6 +105,13 @@ async function replayLogin(login: {
   if (response.status === 401) {
     forget(storePath())
     return { ok: false, failure: 'rejected' }
+  }
+  if (response.status === 403) {
+    const message = refusalMessage(await response.json().catch(() => null))
+    if (message !== null) {
+      forget(storePath())
+      return { ok: false, failure: 'refused', message }
+    }
   }
   if (!response.ok) {
     console.warn(`[biometric] replay failed with ${response.status}`)

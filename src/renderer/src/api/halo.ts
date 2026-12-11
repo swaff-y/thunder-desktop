@@ -19,6 +19,7 @@ import type {
   CtrData,
 } from "../types";
 import { API_URL } from "../config/env";
+import { HALO_APP } from "../../../shared/halo-app";
 
 interface PaginationParams {
   lastEvaluatedKey?: string | null;
@@ -282,7 +283,7 @@ export function buildAuthProxyUrl(recordId: string): string {
 // Auth
 export function login(email: string, password: string) {
   return client
-    .post<LoginResponse>("v1/login", { email, password })
+    .post<LoginResponse>("v1/login", { email, password, app: HALO_APP })
     .then((r) => r.data);
 }
 

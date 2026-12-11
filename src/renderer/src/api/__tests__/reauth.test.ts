@@ -11,7 +11,15 @@ import type {
   ThunderAuthCredentials,
   ThunderStoredAuthCredentials,
 } from "../../../../preload/thunder-api";
-import { isSessionEnded, migratePasswordToRefreshToken, reauthenticate } from "../auth";
+import {
+  clearSessionEndedNotice,
+  isSessionEnded,
+  migratePasswordToRefreshToken,
+  noteSessionEnded,
+  reauthenticate,
+  sessionEndedNotice,
+  signInRefusal,
+} from "../auth";
 import { getCachedCreds, setCachedCreds } from "../client";
 import { statusFailure, transportFailure } from "./axios-failures";
 
@@ -19,6 +27,10 @@ const REFRESH_BODY = {
   statusCode: 200,
   data: { access_token: "new-access", api_key: "new-key", expires_in: 3600 },
 };
+
+const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+
+const HALO_REFUSAL = { status: "fail", statusCode: 403, message: MAINTENANCE };
 
 const LOGIN_BODY = {
   statusCode: 200,
@@ -55,6 +67,7 @@ beforeEach(() => {
     },
   } as unknown as typeof window.thunder;
   setCachedCreds(null);
+  clearSessionEndedNotice();
 });
 
 afterEach(() => {
@@ -73,7 +86,16 @@ describe("reauthenticate", () => {
     expect(post).toHaveBeenCalledTimes(1);
     const [url, body] = post.mock.calls[0];
     expect(url).toMatch(/v1\/refresh$/);
-    expect(body).toEqual({ refresh_token: "refresh-1" });
+    expect(body).toEqual({ refresh_token: "refresh-1", app: "thunder" });
+  });
+
+  it("leaves no notice behind when the refresh is refused: only the session-ending site writes it", async () => {
+    vi.spyOn(axios, "post").mockRejectedValue(statusFailure(403, undefined, HALO_REFUSAL));
+
+    await expect(reauthenticate()).rejects.toBeInstanceOf(AxiosError);
+
+    expect(sessionEndedNotice()).toBeNull();
+    expect(stored?.refreshToken).toBe("refresh-1");
   });
 
   it("writes back the refresh token it was handed, not the response's", async () => {
@@ -135,6 +157,14 @@ describe("isSessionEnded", () => {
     expect(isSessionEnded(statusFailure(400))).toBe(true);
   });
 
+  it("is true for a refresh Halo refuses for this app", () => {
+    expect(isSessionEnded(statusFailure(403, undefined, HALO_REFUSAL))).toBe(true);
+  });
+
+  it("is false for a gateway 403, which says nothing about the account", () => {
+    expect(isSessionEnded(statusFailure(403, undefined, { message: "Forbidden" }))).toBe(false);
+  });
+
   it("is true when there was no refresh token to send", () => {
     const err = new Error("No stored refresh token for silent reauth.");
     err.name = "ReauthUnavailable";
@@ -151,6 +181,44 @@ describe("isSessionEnded", () => {
 
   it("is false for anything else, so our own bugs don't log the user out", () => {
     expect(isSessionEnded(new TypeError("stored is not an object"))).toBe(false);
+  });
+});
+
+describe("signInRefusal", () => {
+  it("is the body's message on a 403", () => {
+    expect(signInRefusal(statusFailure(403, undefined, HALO_REFUSAL))).toBe(MAINTENANCE);
+  });
+
+  it("falls back to a fixed sentence when Halo's envelope has no message", () => {
+    expect(signInRefusal(statusFailure(403, undefined, { status: "fail" }))).toBe(
+      "This account can't sign in to Thunder."
+    );
+  });
+
+  it("is null for a gateway 403", () => {
+    expect(signInRefusal(statusFailure(403, undefined, { message: "Forbidden" }))).toBeNull();
+  });
+
+  it("is null for a wrong password, an outage and a non-axios error", () => {
+    expect(signInRefusal(statusFailure(401))).toBeNull();
+    expect(signInRefusal(statusFailure(500))).toBeNull();
+    expect(signInRefusal(transportFailure())).toBeNull();
+    expect(signInRefusal(new Error("boom"))).toBeNull();
+  });
+});
+
+describe("noteSessionEnded", () => {
+  it("records Halo's sentence for the login screen", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
+
+    expect(sessionEndedNotice()).toBe(MAINTENANCE);
+  });
+
+  it("overwrites a stale notice when the session ends for another reason", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
+    noteSessionEnded(statusFailure(401));
+
+    expect(sessionEndedNotice()).toBeNull();
   });
 });
 
@@ -172,6 +240,11 @@ describe("migratePasswordToRefreshToken", () => {
     ).resolves.toEqual({ token: "migrated-access", apiKey: "migrated-key" });
 
     expect(post.mock.calls[0][0]).toMatch(/v1\/login$/);
+    expect(post.mock.calls[0][1]).toEqual({
+      email: "kyle@example.com",
+      password: "correct horse battery staple",
+      app: "thunder",
+    });
     expect(stored).toEqual({
       token: "migrated-access",
       apiKey: "migrated-key",

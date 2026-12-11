@@ -16,8 +16,8 @@ export const SIGN_IN_REFUSED = "This account can't sign in to Thunder.";
  * the account.
  */
 export function refusalMessage(body: unknown): string | null {
-  if (typeof body !== 'object' || body === null) return null
-  const { status, message } = body as { status?: unknown; message?: unknown }
-  if (status !== 'fail') return null
-  return typeof message === 'string' && message.length > 0 ? message : SIGN_IN_REFUSED
+  if (typeof body !== "object" || body === null) return null;
+  const { status, message } = body as { status?: unknown; message?: unknown };
+  if (status !== "fail") return null;
+  return typeof message === "string" && message.length > 0 ? message : SIGN_IN_REFUSED;
 }

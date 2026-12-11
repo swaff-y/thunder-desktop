@@ -7,7 +7,6 @@ import type {
   ContentRecord,
   EntityDetail,
   LoginResponse,
-  RecordPatchBody,
   StatsEntityType,
   StatsGranularity,
   StatsEventType,
@@ -334,40 +333,6 @@ export function watchRecord(recordId: string) {
 
 export function likeRecord(recordId: string) {
   return client.put<{ data: ContentRecord }>(`v1/record/${recordId}/like`).then((r) => r.data.data);
-}
-
-export function updateRecord(recordId: string, body: RecordPatchBody) {
-  return client
-    .patch<{ data: ContentRecord }>(`v1/record/${recordId}`, body)
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/**
- * TD-097: the webscene-only ports.
- *
- * The other four of halo's seven already have a generic port — `fetchEntity`,
- * `requestUploadUrl` and `trackEntityClick` take the singular path segment,
- * and the list and records fetchers reach webscene through the registries
- * above. These three have no caller for any other type yet.
- */
-export function createWebscene(name: string) {
-  return client
-    .post<{ data: EntityDetail }>("v1/webscene", { name })
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/** Detaches every record from the webscene; halo refuses if it has none. */
-export function unassociateWebscene(websceneId: string) {
-  return client
-    .post<{ data: EntityDetail }>(`v1/webscene/${encodeURIComponent(websceneId)}/unassociate`)
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/** Halo refuses this while records still point at the webscene. */
-export function deleteWebscene(websceneId: string) {
-  return client
-    .delete<{ data: EntityDetail }>(`v1/webscene/${encodeURIComponent(websceneId)}`)
-    .then((r) => r.data.data, rethrowWithReason);
 }
 
 // Click tracking (fire-and-forget, survives navigation)

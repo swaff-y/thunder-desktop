@@ -8,6 +8,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThunderBiometricStatus } from "../../../../preload/thunder-api";
+import { clearSessionEndedNotice } from "../../api/auth";
+import { statusFailure } from "../../api/__tests__/axios-failures";
 
 const login = vi.fn(async () => {});
 const loginWithBiometric = vi.fn();
@@ -40,6 +42,7 @@ beforeEach(() => {
   status = { supported: true, remembered: false };
   login.mockReset().mockResolvedValue(undefined);
   loginWithBiometric.mockReset();
+  clearSessionEndedNotice();
   navigate.mockReset();
   invalidateQueries.mockReset().mockResolvedValue(undefined);
   remember = vi.fn(async () => true);
@@ -172,5 +175,60 @@ describe("the unlock button", () => {
 
     expect(await screen.findByText(/try again in a moment/i)).toBeInTheDocument();
     expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+});
+
+describe("a refused account (TD-113)", () => {
+  const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+
+  it("shows Halo's sentence on a 403 login and stays on the login screen", async () => {
+    login.mockRejectedValue(statusFailure(403, undefined, { message: MAINTENANCE }));
+    render(<Login />);
+
+    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "admin@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "hunter2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+
+    expect(await screen.findByText(MAINTENANCE)).toBeInTheDocument();
+    expect(screen.queryByText("Invalid email or password")).not.toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("still says invalid for a wrong password", async () => {
+    login.mockRejectedValue(statusFailure(401));
+    render(<Login />);
+
+    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "kyle@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "nope" } });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+
+    expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
+  });
+
+  it("shows the sentence that ended the session when it mounts", async () => {
+    const { reauthenticate } = await import("../../api/auth");
+    window.thunder = {
+      auth: { get: async () => ({ token: "t", apiKey: "k", refreshToken: "r" }), set: vi.fn() },
+    } as unknown as typeof window.thunder;
+    const axios = (await import("axios")).default;
+    vi.spyOn(axios, "post").mockRejectedValue(
+      statusFailure(403, undefined, { message: MAINTENANCE })
+    );
+    await reauthenticate().catch(() => {});
+
+    render(<Login />);
+
+    expect(screen.getByText(MAINTENANCE)).toBeInTheDocument();
+  });
+
+  it("shows a refused unlock's sentence and refreshes the Touch ID status", async () => {
+    status = { supported: true, remembered: true };
+    loginWithBiometric.mockResolvedValue({ ok: false, failure: "refused", message: MAINTENANCE });
+
+    render(<Login />);
+    fireEvent.click(screen.getByRole("button", { name: "Unlock with Touch ID" }));
+
+    expect(await screen.findByText(MAINTENANCE)).toBeInTheDocument();
+    expect(invalidateQueries).toHaveBeenCalled();
   });
 });

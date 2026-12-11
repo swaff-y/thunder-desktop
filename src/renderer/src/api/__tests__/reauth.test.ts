@@ -11,7 +11,14 @@ import type {
   ThunderAuthCredentials,
   ThunderStoredAuthCredentials,
 } from "../../../../preload/thunder-api";
-import { isSessionEnded, migratePasswordToRefreshToken, reauthenticate } from "../auth";
+import {
+  clearSessionEndedNotice,
+  isSessionEnded,
+  migratePasswordToRefreshToken,
+  reauthenticate,
+  sessionEndedNotice,
+  signInRefusal,
+} from "../auth";
 import { getCachedCreds, setCachedCreds } from "../client";
 import { statusFailure, transportFailure } from "./axios-failures";
 
@@ -19,6 +26,8 @@ const REFRESH_BODY = {
   statusCode: 200,
   data: { access_token: "new-access", api_key: "new-key", expires_in: 3600 },
 };
+
+const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
 
 const LOGIN_BODY = {
   statusCode: 200,
@@ -55,6 +64,7 @@ beforeEach(() => {
     },
   } as unknown as typeof window.thunder;
   setCachedCreds(null);
+  clearSessionEndedNotice();
 });
 
 afterEach(() => {
@@ -73,7 +83,27 @@ describe("reauthenticate", () => {
     expect(post).toHaveBeenCalledTimes(1);
     const [url, body] = post.mock.calls[0];
     expect(url).toMatch(/v1\/refresh$/);
-    expect(body).toEqual({ refresh_token: "refresh-1" });
+    expect(body).toEqual({ refresh_token: "refresh-1", app: "thunder" });
+  });
+
+  it("records the server's sentence when the refresh is refused with a 403", async () => {
+    vi.spyOn(axios, "post").mockRejectedValue(
+      statusFailure(403, undefined, { status: "fail", statusCode: 403, message: MAINTENANCE })
+    );
+
+    await expect(reauthenticate()).rejects.toBeInstanceOf(AxiosError);
+
+    expect(sessionEndedNotice()).toBe(MAINTENANCE);
+    expect(sessionEndedNotice()).toBe(MAINTENANCE);
+    expect(stored?.refreshToken).toBe("refresh-1");
+  });
+
+  it("records no notice for a refresh that fails any other way", async () => {
+    vi.spyOn(axios, "post").mockRejectedValue(statusFailure(401));
+
+    await expect(reauthenticate()).rejects.toBeInstanceOf(AxiosError);
+
+    expect(sessionEndedNotice()).toBeNull();
   });
 
   it("writes back the refresh token it was handed, not the response's", async () => {
@@ -135,6 +165,10 @@ describe("isSessionEnded", () => {
     expect(isSessionEnded(statusFailure(400))).toBe(true);
   });
 
+  it("is true for a refresh Halo refuses for this app", () => {
+    expect(isSessionEnded(statusFailure(403))).toBe(true);
+  });
+
   it("is true when there was no refresh token to send", () => {
     const err = new Error("No stored refresh token for silent reauth.");
     err.name = "ReauthUnavailable";
@@ -151,6 +185,25 @@ describe("isSessionEnded", () => {
 
   it("is false for anything else, so our own bugs don't log the user out", () => {
     expect(isSessionEnded(new TypeError("stored is not an object"))).toBe(false);
+  });
+});
+
+describe("signInRefusal", () => {
+  it("is the body's message on a 403", () => {
+    expect(
+      signInRefusal(statusFailure(403, undefined, { message: MAINTENANCE }))
+    ).toBe(MAINTENANCE);
+  });
+
+  it("falls back to a fixed sentence when the body has no message", () => {
+    expect(signInRefusal(statusFailure(403))).toBe("This account can't sign in to Thunder.");
+  });
+
+  it("is null for a wrong password, an outage and a non-axios error", () => {
+    expect(signInRefusal(statusFailure(401))).toBeNull();
+    expect(signInRefusal(statusFailure(500))).toBeNull();
+    expect(signInRefusal(transportFailure())).toBeNull();
+    expect(signInRefusal(new Error("boom"))).toBeNull();
   });
 });
 
@@ -172,6 +225,11 @@ describe("migratePasswordToRefreshToken", () => {
     ).resolves.toEqual({ token: "migrated-access", apiKey: "migrated-key" });
 
     expect(post.mock.calls[0][0]).toMatch(/v1\/login$/);
+    expect(post.mock.calls[0][1]).toEqual({
+      email: "kyle@example.com",
+      password: "correct horse battery staple",
+      app: "thunder",
+    });
     expect(stored).toEqual({
       token: "migrated-access",
       apiKey: "migrated-key",

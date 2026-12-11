@@ -9,6 +9,7 @@ import {
 import { jwtDecode } from "jwt-decode";
 import { login as apiLogin } from "../api/halo";
 import {
+  clearSessionEndedNotice,
   isSessionEnded,
   migratePasswordToRefreshToken,
   reauthenticate,
@@ -233,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const adoptSession = useCallback((creds: FreshCreds) => {
     setCachedCreds(creds);
+    clearSessionEndedNotice();
     resetClientGuards();
     queryClient.invalidateQueries({ queryKey: RANDOM_RECORDS_KEY });
     setState(signedInState(creds));

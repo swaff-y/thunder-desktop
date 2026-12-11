@@ -7,6 +7,7 @@ import {
   storeLoginForTouchId,
   useBiometricStatus,
 } from "../hooks/useBiometric";
+import { sessionEndedNotice, signInRefusal } from "../api/auth";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 
 /**
@@ -25,7 +26,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [staySignedIn, setStaySignedIn] = useState(true);
   const [rememberForTouchId, setRememberForTouchId] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => sessionEndedNotice() ?? "");
   const [loading, setLoading] = useState(false);
   const { login, loginWithBiometric } = useAuth();
   const biometric = useBiometricStatus();
@@ -48,8 +49,8 @@ export default function Login() {
         }
       }
       navigate("/");
-    } catch {
-      setError("Invalid email or password");
+    } catch (err) {
+      setError(signInRefusal(err) ?? "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -66,6 +67,12 @@ export default function Login() {
       return;
     }
     if (result.failure === "cancelled") return;
+    if (result.failure === "refused") {
+      // TD-113: main has forgotten the password here too.
+      await refreshBiometricStatus();
+      setError(result.message);
+      return;
+    }
     if (result.failure === "rejected") {
       // Main has forgotten the password, so the button must go with it.
       await refreshBiometricStatus();

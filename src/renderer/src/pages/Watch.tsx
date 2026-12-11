@@ -1,16 +1,9 @@
 import { useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { IoHeartOutline, IoHeart, IoRefreshOutline } from "react-icons/io5";
 import { useRecord } from "../hooks/useRecord";
 import { useTabHistory } from "../hooks/useTabHistory";
-import {
-  buildAuthProxyUrl,
-  watchRecord,
-  likeRecord,
-  updateRecord,
-} from "../api/halo";
-import type { RecordPatchBody } from "../types";
+import { buildAuthProxyUrl, watchRecord, likeRecord } from "../api/halo";
 import VideoPlayer, { type VideoPlayerHandle } from "../components/shared/VideoPlayer";
 import ContentTable from "../components/shared/ContentTable";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
@@ -25,11 +18,9 @@ interface WatchProps {
 
 export default function Watch({ id, onBack }: WatchProps) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data: record, isLoading, error, isFetching, refetch } = useRecord(id);
   const { resolveWatchBackTarget } = useTabHistory();
   const [liked, setLiked] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   const watchedRef = useRef(false);
   const playerRef = useRef<VideoPlayerHandle | null>(null);
 
@@ -69,11 +60,6 @@ export default function Watch({ id, onBack }: WatchProps) {
     likeRecord(id).catch(() => setLiked(false));
   };
 
-  const handleUpdate = async (body: RecordPatchBody) => {
-    await updateRecord(id, body);
-    queryClient.invalidateQueries({ queryKey: ["record", id] });
-  };
-
   return (
     <div className="watch-desktop">
       <BackButton onClick={handleBack} />
@@ -105,7 +91,7 @@ export default function Watch({ id, onBack }: WatchProps) {
               type="button"
               className="discrete-btn"
               onClick={handleReload}
-              disabled={isFetching || isEditing}
+              disabled={isFetching}
               aria-busy={isFetching}
               title="Reload record"
               aria-label="Reload record"
@@ -118,11 +104,7 @@ export default function Watch({ id, onBack }: WatchProps) {
             </button>
           </div>
         </div>
-        <ContentTable
-          record={record}
-          onUpdate={handleUpdate}
-          onEditingChange={setIsEditing}
-        />
+        <ContentTable record={record} />
       </div>
 
       <style>{`

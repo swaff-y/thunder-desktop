@@ -11,12 +11,12 @@ import {
 import ActionCardUpload from "../ActionCardUpload";
 import { uploadAction } from "./fixtures";
 
-const requestUploadUrl = vi.fn();
+const mintUpload = vi.fn();
+const TURN_ID = "conv-1.turn-1";
 const putUpload = vi.fn();
 const fetchEntity = vi.fn();
 
 vi.mock("../../../api/halo", () => ({
-  requestUploadUrl: (...args: unknown[]) => requestUploadUrl(...args),
   putUpload: (...args: unknown[]) => putUpload(...args),
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
@@ -32,11 +32,11 @@ function subject(status: string): Record<string, unknown> {
   return { id: "f93d", status };
 }
 
-function renderCard(action: ChatAction) {
+function renderCard(action: ChatAction, turnId: string | null = TURN_ID) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ActionCardUpload action={action} />
+      <ActionCardUpload action={action} turnId={turnId ?? undefined} />
     </QueryClientProvider>
   );
 }
@@ -74,7 +74,11 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
-  requestUploadUrl.mockReset();
+  Object.defineProperty(window, "thunder", {
+    configurable: true,
+    value: { chat: { mintUpload } },
+  });
+  mintUpload.mockReset();
   putUpload.mockReset();
   fetchEntity.mockReset();
   // TD-079: every attempt reads the subject before it mints. `processed` is
@@ -98,25 +102,36 @@ describe("ActionCardUpload", () => {
     const { container } = renderCard(uploadAction(franchise, subject("processing")));
     expect(container).toBeEmptyDOMElement();
 
+    const webscene = { entityType: "webscene", id: "f93d", name: "Harbour Chase" };
+    const { container: scene } = renderCard(uploadAction(webscene, subject("processing")));
+    expect(scene).toBeEmptyDOMElement();
+
     const { container: blank } = renderCard(
       uploadAction({ entityType: "actor", id: "" }, subject("processing"))
     );
     expect(blank).toBeEmptyDOMElement();
   });
 
-  it("draws nothing for a webscene, whose pictures belong to its record (HALO-280)", () => {
-    const webscene = { entityType: "webscene", id: "f93d", name: "Harbour Chase" };
-    const { container } = renderCard(uploadAction(webscene, subject("processing")));
+  it("draws nothing when the client never learned the turn id", () => {
+    const { container } = renderCard(uploadAction(TOM, subject("processing")), null);
 
     expect(container).toBeEmptyDOMElement();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
-    expect(fetchEntity).not.toHaveBeenCalled();
+  });
+
+  it("mints against the turn that offered the card", async () => {
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
+    putUpload.mockReturnValue(new Promise(() => {}));
+    renderCard(uploadAction(TOM, subject("processing")));
+
+    await drop(jpeg());
+
+    expect(mintUpload).toHaveBeenCalledWith(TURN_ID);
   });
 
   it("sends nothing at all until a file is supplied", () => {
     renderCard(uploadAction(TOM, subject("processing")));
 
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
     expect(putUpload).not.toHaveBeenCalled();
     expect(fetchEntity).not.toHaveBeenCalled();
   });
@@ -128,11 +143,11 @@ describe("ActionCardUpload", () => {
     await drop(jpeg());
 
     expect(screen.getByText(/Tom Hardy already has an image/)).toBeInTheDocument();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
     expect(screen.getByText(/Nothing was uploaded/)).toBeInTheDocument();
   });
 
@@ -142,11 +157,11 @@ describe("ActionCardUpload", () => {
     await drop(new File(["hello"], "notes.txt", { type: "text/plain" }));
 
     expect(screen.getByText(/notes\.txt is not an image/)).toBeInTheDocument();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
   });
 
   it("takes the first of several dropped files and says the rest were ignored", async () => {
-    requestUploadUrl.mockReturnValue(new Promise(() => {}));
+    mintUpload.mockReturnValue(new Promise(() => {}));
     renderCard(uploadAction(TOM, subject("processing")));
 
     await drop(jpeg(), new File([""], "two.jpg", { type: "image/jpeg" }));
@@ -156,23 +171,23 @@ describe("ActionCardUpload", () => {
 
   it("surfaces a failed upload and mints again on retry", async () => {
     const user = userEvent.setup();
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     putUpload.mockRejectedValue(new Error("The bucket refused it."));
 
     renderCard(uploadAction(TOM, subject("processing")));
     await drop(jpeg());
 
     expect(screen.getByText("The bucket refused it.")).toBeInTheDocument();
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(requestUploadUrl).toHaveBeenCalledTimes(2);
+    expect(mintUpload).toHaveBeenCalledTimes(2);
   });
 
   it("says the old image is already gone when a cancel lands after minting", async () => {
     const user = userEvent.setup();
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     hangingPut();
 
     renderCard(uploadAction(TOM, subject("processing")));
@@ -187,7 +202,7 @@ describe("ActionCardUpload", () => {
 
   it("mints again when the reader retries after cancelling", async () => {
     const user = userEvent.setup();
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     hangingPut();
 
     renderCard(uploadAction(TOM, subject("processing")));
@@ -195,11 +210,11 @@ describe("ActionCardUpload", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await flush();
 
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(requestUploadUrl).toHaveBeenCalledTimes(2);
+    expect(mintUpload).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -221,25 +236,25 @@ describe("ActionCardUpload against a processing subject", () => {
     await drop(jpeg());
 
     expect(screen.getByText(/Tom Hardy is still processing\. Waiting for Halo/)).toBeInTheDocument();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
     expect(screen.queryByText(/Drop an image here/)).not.toBeInTheDocument();
   });
 
   it("mints exactly once, and uploads, the moment the subject settles", async () => {
     vi.useFakeTimers();
     fetchEntity.mockResolvedValueOnce(subject("processing")).mockResolvedValue(subject("processed"));
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     putUpload.mockResolvedValue(undefined);
     renderCard(uploadAction(TOM, subject("processing")));
 
     await drop(jpeg());
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MIN_MS);
     });
 
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
     expect(putUpload).toHaveBeenCalledTimes(1);
   });
 
@@ -257,35 +272,35 @@ describe("ActionCardUpload against a processing subject", () => {
     expect(
       screen.getByText(/Tom Hardy is still processing\. Try again once it finishes/)
     ).toBeInTheDocument();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
   });
 
   it("mints anyway when the pre-flight read is the thing that failed", async () => {
     fetchEntity.mockRejectedValue(new Error("Gateway timeout"));
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     putUpload.mockReturnValue(new Promise(() => {}));
     renderCard(uploadAction(TOM, subject("processing")));
 
     await drop(jpeg());
 
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
   });
 
   it("waits on the read instead of re-minting when a failed upload is retried", async () => {
     const user = userEvent.setup();
-    requestUploadUrl.mockResolvedValue({ id: "f93d", uploadUrl: "https://s3.test/put" });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     putUpload.mockRejectedValue(new Error("The bucket refused it."));
     renderCard(uploadAction(TOM, subject("processing")));
 
     await drop(jpeg());
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
 
     // What the mint itself left behind, and what a real retry walks into.
     fetchEntity.mockResolvedValue(subject("processing"));
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.getByText(/Tom Hardy is still processing\. Waiting for Halo/)).toBeInTheDocument();
-    expect(requestUploadUrl).toHaveBeenCalledTimes(1);
+    expect(mintUpload).toHaveBeenCalledTimes(1);
   });
 
   it("issues nothing further once the wait is cancelled", async () => {
@@ -300,7 +315,7 @@ describe("ActionCardUpload against a processing subject", () => {
 
     expect(screen.queryByText(/Waiting for Halo/)).not.toBeInTheDocument();
     expect(fetchEntity).toHaveBeenCalledTimes(reads);
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
   });
 
   it("gives the wait to the newest attempt when two drops overlap", async () => {
@@ -326,18 +341,18 @@ describe("ActionCardUpload against a processing subject", () => {
 
     expect(screen.getByText(/Waiting for Halo/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
   });
 
-  it("prints Halo's own sentence when the mint is refused", async () => {
-    requestUploadUrl.mockRejectedValue(
-      new Error("Record is not in a replaceable state (current: processing)")
-    );
+  it("prints the package's copy when the mint is refused as expired", async () => {
+    mintUpload.mockResolvedValue({ ok: false, reason: "gone" });
     renderCard(uploadAction(TOM, subject("processing")));
 
     await drop(jpeg());
 
-    expect(screen.getByText(/Record is not in a replaceable state/)).toBeInTheDocument();
-    expect(screen.queryByText(/status code 400/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("This upload has expired. Ask the chat again.")
+    ).toBeInTheDocument();
+    expect(putUpload).not.toHaveBeenCalled();
   });
 });

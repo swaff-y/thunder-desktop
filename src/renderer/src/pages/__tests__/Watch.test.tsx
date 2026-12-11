@@ -7,7 +7,6 @@ import type { ContentRecord } from "../../types";
 import Watch from "../Watch";
 
 const fetchRecord = vi.fn();
-const updateRecord = vi.fn(async () => {});
 
 vi.mock("../../api/halo", () => ({
   fetchRecord: (...args: unknown[]) => fetchRecord(...args),
@@ -15,7 +14,6 @@ vi.mock("../../api/halo", () => ({
   buildAuthProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
-  updateRecord: (...args: unknown[]) => updateRecord(...(args as [])),
 }));
 
 vi.mock("../../hooks/useAuth", () => ({
@@ -59,7 +57,6 @@ function reloadButton(): HTMLButtonElement {
 
 beforeEach(() => {
   fetchRecord.mockReset();
-  updateRecord.mockClear();
 });
 
 describe("Watch reload button", () => {
@@ -101,30 +98,6 @@ describe("Watch reload button", () => {
 
     pending.resolve(record("New name"));
     await waitFor(() => expect(reloadButton()).toBeEnabled());
-  });
-
-  it("is disabled while the content table is editing and enabled again on cancel", async () => {
-    fetchRecord.mockResolvedValue(record("Old name"));
-    renderWatch();
-
-    await screen.findByRole("heading", { level: 2, name: "Old name" });
-    await userEvent.click(screen.getByTitle("Edit"));
-    expect(reloadButton()).toBeDisabled();
-
-    await userEvent.click(screen.getByTitle("Cancel"));
-    await waitFor(() => expect(reloadButton()).toBeEnabled());
-  });
-
-  it("is enabled again once an edit is saved", async () => {
-    fetchRecord.mockResolvedValue(record("Old name"));
-    renderWatch();
-
-    await screen.findByRole("heading", { level: 2, name: "Old name" });
-    await userEvent.click(screen.getByTitle("Edit"));
-    await userEvent.click(screen.getByTitle("Save"));
-
-    await waitFor(() => expect(reloadButton()).toBeEnabled());
-    expect(updateRecord).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the previous record on screen when a reload fails", async () => {

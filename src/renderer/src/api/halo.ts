@@ -7,7 +7,6 @@ import type {
   ContentRecord,
   EntityDetail,
   LoginResponse,
-  RecordPatchBody,
   StatsEntityType,
   StatsGranularity,
   StatsEventType,
@@ -183,65 +182,6 @@ export function fetchEntity(entityType: string, id: string, signal?: AbortSignal
     .then((r) => r.data.data);
 }
 
-/** The shape of a Halo refusal, narrowed to the two places it says why. */
-interface HaloErrorBody {
-  message?: unknown;
-  errors?: { invalid_fields?: Record<string, unknown> }[];
-}
-
-function haloReason(data: unknown): string | undefined {
-  if (typeof data !== "object" || data === null) return undefined;
-  const body = data as HaloErrorBody;
-  const invalid = Object.values(body.errors?.[0]?.invalid_fields ?? {}).filter(
-    (value): value is string => typeof value === "string"
-  );
-  if (invalid.length > 0) return invalid.join(" ");
-  return typeof body.message === "string" ? body.message : undefined;
-}
-
-/**
- * Halo's own words for a refusal, dug out of the body axios throws away.
- *
- * A refusal's copy is `error.message` verbatim, so an unwrapped axios error
- * reads *Request failed with status code 400* while the sentence that would
- * tell the reader what to do — *Record is not in a replaceable state
- * (current: processing)*, or TD-097's *Only one of movie, series or
- * webscene* — sits unread in `response.data`.
- *
- * Only the ports whose refusals reach a user use it. A blanket interceptor in
- * `client.ts` would rewrite the message of every failed call in the app, and
- * the 401 redirect lives there.
- */
-export function haloFailure(error: unknown): Error {
-  const reason = axios.isAxiosError(error) ? haloReason(error.response?.data) : undefined;
-  if (reason !== undefined) return new Error(reason);
-  return error instanceof Error ? error : new Error(String(error));
-}
-
-/** The `onRejected` half of every `.then` that wants halo's words, not axios's. */
-function rethrowWithReason(error: unknown): never {
-  throw haloFailure(error);
-}
-
-/**
- * Mints a presigned PUT URL for an entity's picture.
- *
- * **This deletes the current image.** Halo sets `url = nil`, flips `status`
- * to `processing` and bumps `image_version` the moment the URL is issued —
- * before a single byte is uploaded, and nothing undoes it. Call it only once
- * the bytes are in hand: a card that mints on mount has destroyed an avatar
- * for someone who was only reading.
- */
-export function requestUploadUrl(entityType: string, id: string, signal?: AbortSignal) {
-  return client
-    .post<{ data: { id: string; uploadUrl: string } }>(
-      `v1/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/upload`,
-      undefined,
-      { signal }
-    )
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
 /**
  * Sends the bytes to S3 — deliberately bare `axios`, not `client`.
  *
@@ -262,7 +202,7 @@ export function putUpload(
       signal,
       onUploadProgress: (event) => onProgress?.(event.loaded, event.total ?? file.size),
     })
-    .then(() => undefined, rethrowWithReason);
+    .then(() => undefined);
 }
 
 // Video proxy URL builder
@@ -334,40 +274,6 @@ export function watchRecord(recordId: string) {
 
 export function likeRecord(recordId: string) {
   return client.put<{ data: ContentRecord }>(`v1/record/${recordId}/like`).then((r) => r.data.data);
-}
-
-export function updateRecord(recordId: string, body: RecordPatchBody) {
-  return client
-    .patch<{ data: ContentRecord }>(`v1/record/${recordId}`, body)
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/**
- * TD-097: the webscene-only ports.
- *
- * The other four of halo's seven already have a generic port — `fetchEntity`,
- * `requestUploadUrl` and `trackEntityClick` take the singular path segment,
- * and the list and records fetchers reach webscene through the registries
- * above. These three have no caller for any other type yet.
- */
-export function createWebscene(name: string) {
-  return client
-    .post<{ data: EntityDetail }>("v1/webscene", { name })
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/** Detaches every record from the webscene; halo refuses if it has none. */
-export function unassociateWebscene(websceneId: string) {
-  return client
-    .post<{ data: EntityDetail }>(`v1/webscene/${encodeURIComponent(websceneId)}/unassociate`)
-    .then((r) => r.data.data, rethrowWithReason);
-}
-
-/** Halo refuses this while records still point at the webscene. */
-export function deleteWebscene(websceneId: string) {
-  return client
-    .delete<{ data: EntityDetail }>(`v1/webscene/${encodeURIComponent(websceneId)}`)
-    .then((r) => r.data.data, rethrowWithReason);
 }
 
 // Click tracking (fire-and-forget, survives navigation)

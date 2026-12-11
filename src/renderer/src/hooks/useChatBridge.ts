@@ -31,7 +31,7 @@ interface ChatBridge {
  * transcript; this hook owns the wire, so the store stays testable with a
  * plain function in place of `window.thunder`.
  *
- * The status, usage and conversation channels are each a single
+ * The status, usage, conversation and turn id channels are each a single
  * subscription held for the life of the component. Each `send` parks its
  * own listeners for the duration of the turn, so a tick that arrives late
  * is dropped rather than attributed to the next question.
@@ -40,7 +40,8 @@ export function useChatBridge(): ChatBridge {
   const statusRef = useRef<((status: ChatStatus) => void) | null>(null);
   const usageRef = useRef<((usage: TurnUsage) => void) | null>(null);
   const conversationRef = useRef<((conversation: ConversationRef) => void) | null>(null);
-  // Which turn owns the two slots above. A superseded turn settles *after*
+  const turnIdRef = useRef<((turnId: string) => void) | null>(null);
+  // Which turn owns the slots above. A superseded turn settles *after*
   // the one that replaced it has already claimed them, so it has to prove
   // the sinks are still its own before clearing them — otherwise it takes
   // the live turn's spinner and its cost report down with it.
@@ -64,6 +65,12 @@ export function useChatBridge(): ChatBridge {
     });
   }, []);
 
+  useEffect(() => {
+    return window.thunder.chat.onTurnId((turnId) => {
+      turnIdRef.current?.(turnId);
+    });
+  }, []);
+
   const send = useCallback<ChatSend>(
     async (question, history, onStatus, lifecycle, view) => {
       const turn = ++currentTurn.current;
@@ -75,6 +82,8 @@ export function useChatBridge(): ChatBridge {
       // seam as the usage, for the same reason — the poll is in main and
       // only the renderer outlives a reload.
       conversationRef.current = lifecycle?.onConversation ?? null;
+      // TD-114: the upload card mints by turn, and only main hears the id.
+      turnIdRef.current = lifecycle?.onTurnId ?? null;
       try {
         // TD-070: the store read the view once, when the question was asked.
         // It travels with the question rather than being re-derived in main,
@@ -95,6 +104,7 @@ export function useChatBridge(): ChatBridge {
           statusRef.current = null;
           usageRef.current = null;
           conversationRef.current = null;
+          turnIdRef.current = null;
         }
       }
     },

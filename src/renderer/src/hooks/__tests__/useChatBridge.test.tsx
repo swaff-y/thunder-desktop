@@ -21,6 +21,7 @@ const ANSWER = { ok: true, text: "hi", truncated: false } as const;
 let pushStatus: ((status: ChatStatus) => void) | undefined;
 let pushUsage: ((usage: TurnUsage) => void) | undefined;
 let pushConversation: ((conversation: ConversationRef) => void) | undefined;
+let pushTurnId: ((turnId: string) => void) | undefined;
 let settle: Array<() => void> = [];
 
 const ask = vi.fn(
@@ -50,6 +51,12 @@ beforeEach(() => {
           pushUsage = callback;
           return () => {
             pushUsage = undefined;
+          };
+        },
+        onTurnId: (callback: (turnId: string) => void) => {
+          pushTurnId = callback;
+          return () => {
+            pushTurnId = undefined;
           };
         },
         onConversation: (callback: (conversation: ConversationRef) => void) => {
@@ -88,6 +95,20 @@ describe("useChatBridge", () => {
     pushConversation?.(CONVERSATION);
 
     expect(onConversation).toHaveBeenCalledWith(CONVERSATION);
+  });
+
+  it("routes the turn id main heard to that turn's sink, and not after it settles", async () => {
+    const { result } = renderHook(() => useChatBridge());
+    const onTurnId = vi.fn();
+
+    const turn = result.current.send("hi", [], vi.fn(), { onTurnId });
+    pushTurnId?.("conv-1.turn-1");
+    expect(onTurnId).toHaveBeenCalledWith("conv-1.turn-1");
+
+    settle[0]();
+    await turn;
+    pushTurnId?.("conv-1.turn-2");
+    expect(onTurnId).toHaveBeenCalledTimes(1);
   });
 
   it("carries the store's conversation in the ask payload", async () => {

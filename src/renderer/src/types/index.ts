@@ -113,17 +113,6 @@ export interface ContentRecord {
   views?: number | null;
 }
 
-export type RecordRefInput = RecordRef | { name: string };
-
-export interface RecordPatchBody {
-  name: string;
-  series?: RecordRefInput | null;
-  movie?: RecordRefInput | null;
-  webscene?: RecordRefInput | null;
-  actors?: RecordRefInput[];
-  tags?: RecordRefInput[];
-}
-
 export interface PaginationMeta {
   last_evaluated_key?: { id: string };
 }

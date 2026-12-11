@@ -21,6 +21,7 @@ import type {
   ChatStatus,
   ConversationRef,
   TurnUsage,
+  UploadMint,
   ViewContext
 } from '@swaff-y/thunder-chat-core/headless'
 import { createContextClient } from '@swaff-y/thunder-chat-core/headless'
@@ -49,6 +50,15 @@ const DISABLED_RESULT: ChatAskResult = {
   error: 'unknown',
   message: 'AI chat is turned off in Settings.'
 }
+
+/**
+ * TD-114: failure data rather than a throw, so the upload flow renders the
+ * package's copy for it. `not_found` fails at confirming, which is true here:
+ * nothing was minted, so a retry has to ask before replacing the image again.
+ */
+const UPLOAD_UNAVAILABLE: UploadMint = { ok: false, reason: 'not_found' }
+
+const CANCELLED_RESULT: ChatAskResult = { ok: false, error: 'cancelled', message: 'Cancelled.' }
 
 const INVALID_REQUEST: ChatAskResult = {
   ok: false,
@@ -138,6 +148,11 @@ function isConversationRef(value: unknown): value is ConversationRef {
   )
 }
 
+/** A turn id is opaque to this process, so length is all it can check. */
+function isTurnId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_CONVERSATION_FIELD_LENGTH
+}
+
 interface ParsedAskRequest {
   question: string
   history: ChatHistoryTurn[]
@@ -197,7 +212,9 @@ export function registerChatHandlers(): void {
     inFlight = controller
 
     try {
-      return await context.ask({
+      // TD-114: `startTurn`, not `ask`, because only it reports the turn id.
+      // Without a `detachSignal` it always settles.
+      const outcome = await context.startTurn({
         question: request.question,
         // TD-070: the page the question was asked from. The client omits it
         // from the body entirely when absent — `null` is a different request.
@@ -223,6 +240,13 @@ export function registerChatHandlers(): void {
         // so the conversation the renderer restored is what this turn
         // continues. Absent on the first question of a fresh install.
         conversation: request.conversation,
+        // TD-114: the upload card mints by turn, so the renderer needs the id.
+        // Same guard: a superseded turn's id must not replace the live one's.
+        onTurnId: (turnId: string) => {
+          if (!controller.signal.aborted) {
+            sendToFocused(THUNDER_IPC_CHANNELS.chatTurnId, turnId)
+          }
+        },
         // The other direction, and the same guard as `onUsage` for the same
         // reason: a superseded turn's conversation must not overwrite the
         // one the turn that replaced it is answering against.
@@ -232,6 +256,7 @@ export function registerChatHandlers(): void {
           }
         }
       })
+      return outcome.state === 'settled' ? outcome.result : CANCELLED_RESULT
     } finally {
       if (inFlight === controller) inFlight = null
     }
@@ -242,6 +267,14 @@ export function registerChatHandlers(): void {
   ipcMain.handle(THUNDER_IPC_CHANNELS.chatCapabilities, async () => {
     if (!resolveChatSettings().chatEnabled) return DISABLED_CAPABILITIES
     return context.capabilities()
+  })
+
+  // TD-114: the mint is thunder-context's, with the viewer's token. Not
+  // `AbortSignal`-aware: a signal cannot cross IPC.
+  ipcMain.handle(THUNDER_IPC_CHANNELS.chatMintUpload, async (_event, turnId: unknown) => {
+    if (!resolveChatSettings().chatEnabled) return UPLOAD_UNAVAILABLE
+    if (!isTurnId(turnId)) return UPLOAD_UNAVAILABLE
+    return context.mintUpload(turnId)
   })
 
   ipcMain.handle(THUNDER_IPC_CHANNELS.chatCancel, async () => {

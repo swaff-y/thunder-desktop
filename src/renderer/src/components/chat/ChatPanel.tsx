@@ -100,6 +100,8 @@ function renderRowImage(row: ListRow): React.ReactNode {
 /** What a card needs from the turn it belongs to. */
 interface CardContext {
   action: ChatAction;
+  /** TD-114: the upload card mints by turn. Absent when the client never learned it. */
+  turnId: string | undefined;
   previousList: ChatAction | undefined;
   onBackToList: () => void;
   /** Whatever the card is showing is what expands — a card the reader sent
@@ -128,7 +130,7 @@ const CARDS: Partial<Record<ChatAction["kind"], (context: CardContext) => React.
     />
   ),
   queue: ({ action }) => <ActionCardQueue action={action} />,
-  upload: ({ action }) => <ActionCardUpload action={action} />,
+  upload: ({ action, turnId }) => <ActionCardUpload action={action} turnId={turnId} />,
   web_images: ({ action }) => <ActionCardWebImages action={action} />,
 };
 
@@ -143,10 +145,12 @@ function drawsCard(action: ChatAction | undefined): boolean {
  */
 function TurnAction({
   action,
+  turnId,
   previousList,
   onExpand,
 }: {
   action: ChatAction;
+  turnId: string | undefined;
   previousList: ChatAction | undefined;
   /** TD-069: absent outside the drawer, where there is nowhere to expand into. */
   onExpand?: (action: ChatAction) => void;
@@ -166,6 +170,7 @@ function TurnAction({
   if (card === undefined) return null;
   return card({
     action: shown,
+    turnId,
     previousList,
     onBackToList: handleBackToList,
     expandHandler,
@@ -374,6 +379,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
             {turn.action !== undefined && turn.id === latestActionId && (
               <TurnAction
                 action={turn.action}
+                turnId={turn.turnId}
                 previousList={previousList}
                 onExpand={expandable ? setExpanded : undefined}
               />

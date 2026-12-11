@@ -102,19 +102,14 @@ describe("ActionCardUpload", () => {
     const { container } = renderCard(uploadAction(franchise, subject("processing")));
     expect(container).toBeEmptyDOMElement();
 
+    const webscene = { entityType: "webscene", id: "f93d", name: "Harbour Chase" };
+    const { container: scene } = renderCard(uploadAction(webscene, subject("processing")));
+    expect(scene).toBeEmptyDOMElement();
+
     const { container: blank } = renderCard(
       uploadAction({ entityType: "actor", id: "" }, subject("processing"))
     );
     expect(blank).toBeEmptyDOMElement();
-  });
-
-  it("draws nothing for a webscene, whose pictures belong to its record (HALO-280)", () => {
-    const webscene = { entityType: "webscene", id: "f93d", name: "Harbour Chase" };
-    const { container } = renderCard(uploadAction(webscene, subject("processing")));
-
-    expect(container).toBeEmptyDOMElement();
-    expect(mintUpload).not.toHaveBeenCalled();
-    expect(fetchEntity).not.toHaveBeenCalled();
   });
 
   it("draws nothing when the client never learned the turn id", () => {

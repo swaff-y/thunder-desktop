@@ -56,7 +56,8 @@ function rejectionFor(file: File): string | undefined {
  * post-upload poll wait the same way.
  *
  * A read that throws answers `true`. A read outage is not a reason to refuse
- * to write — the mint may well succeed, and if it does not, the 400 says so.
+ * to write — the mint may well succeed, and if it does not, the card shows
+ * the refusal.
  */
 async function readyToMint(
   target: UploadTarget,
@@ -68,7 +69,7 @@ async function readyToMint(
   let announced = false;
   for (;;) {
     try {
-      const subject = await HALO_PORTS.read(target, signal);
+      const subject = await CARD_PORTS.read(target, signal);
       if (subject.status !== "processing") return true;
     } catch {
       return !signal.aborted;
@@ -78,7 +79,7 @@ async function readyToMint(
       onProcessing();
     }
     if (waited >= PROCESSING_TIMEOUT_MS) return false;
-    await HALO_PORTS.wait(gap);
+    await CARD_PORTS.wait(gap);
     if (signal.aborted) return false;
     waited += gap;
     gap = Math.min(gap * 2, PROCESSING_POLL_MAX_MS);
@@ -120,7 +121,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
   // result nobody will see, and an upload nobody can cancel behind it.
   useEffect(() => () => preflightRef.current?.abort(), []);
 
-  const [flow] = useState(() => createUploadFlow({ target, turnId, replacesExisting }, HALO_PORTS));
+  const [flow] = useState(() => createUploadFlow({ target, turnId, replacesExisting }, CARD_PORTS));
   const state = useSyncExternalStore(flow.subscribe, () => flow.state);
 
   // Only once the upload is done — reading the entity any earlier would put a
@@ -133,10 +134,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
   function settle(next: UploadState): void {
     if (next.phase !== "done") return;
     queryClient.invalidateQueries({
-      queryKey:
-        target.entityType === "record"
-          ? ["record", target.id]
-          : ["entity", target.entityType, target.id],
+      queryKey: ["entity", target.entityType, target.id],
     });
   }
 
@@ -497,7 +495,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
   );
 }
 
-const HALO_PORTS: UploadPorts = {
+const CARD_PORTS: UploadPorts = {
   // The signal stays behind: it cannot cross IPC, and the mint is one short call.
   mint: (turnId) => window.thunder.chat.mintUpload(turnId),
   // `UploadFile` is opaque to the package so React Native can pass its own

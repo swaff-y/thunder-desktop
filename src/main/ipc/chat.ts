@@ -53,12 +53,10 @@ const DISABLED_RESULT: ChatAskResult = {
 
 /**
  * TD-114: failure data rather than a throw, so the upload flow renders the
- * package's copy for it. `not_found` is its "not this caller's upload", the
- * nearest honest answer to a turn id that is not one of ours; `failed` is
- * "try again later", which is what a toggle that may flip back means.
+ * package's copy for it. `not_found` fails at confirming, which is true here:
+ * nothing was minted, so a retry has to ask before replacing the image again.
  */
-const MALFORMED_TURN_MINT: UploadMint = { ok: false, reason: 'not_found' }
-const DISABLED_MINT: UploadMint = { ok: false, reason: 'failed' }
+const UPLOAD_UNAVAILABLE: UploadMint = { ok: false, reason: 'not_found' }
 
 const CANCELLED_RESULT: ChatAskResult = { ok: false, error: 'cancelled', message: 'Cancelled.' }
 
@@ -274,8 +272,8 @@ export function registerChatHandlers(): void {
   // TD-114: the mint is thunder-context's, with the viewer's token. Not
   // `AbortSignal`-aware: a signal cannot cross IPC.
   ipcMain.handle(THUNDER_IPC_CHANNELS.chatMintUpload, async (_event, turnId: unknown) => {
-    if (!resolveChatSettings().chatEnabled) return DISABLED_MINT
-    if (!isTurnId(turnId)) return MALFORMED_TURN_MINT
+    if (!resolveChatSettings().chatEnabled) return UPLOAD_UNAVAILABLE
+    if (!isTurnId(turnId)) return UPLOAD_UNAVAILABLE
     return context.mintUpload(turnId)
   })
 

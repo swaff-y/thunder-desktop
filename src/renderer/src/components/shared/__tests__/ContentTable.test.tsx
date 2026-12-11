@@ -41,7 +41,7 @@ describe("ContentTable", () => {
     fetchEntity.mockResolvedValue({ id: "f-1", name: "Harbour Saga", status: "processing", url: null });
   });
 
-  it("shows a franchise row with a link to the franchise ", () => {
+  it("shows a franchise row with a link to the franchise", () => {
     renderTable({ ...WEBSCENE_RECORD, franchise: { id: "f-1", name: "Harbour Saga" } });
 
     expect(screen.getByText("Franchise:")).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe("ContentTable", () => {
     expect(fetchEntity).not.toHaveBeenCalled();
   });
 
-  it("links a webscene record to its webscene ", () => {
+  it("links a webscene record to its webscene", () => {
     renderTable();
 
     expect(screen.getByRole("link", { name: "A Webscene" })).toHaveAttribute(

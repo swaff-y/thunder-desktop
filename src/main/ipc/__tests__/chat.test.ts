@@ -433,7 +433,7 @@ describe('chat upload mint (TD-114)', () => {
   it('answers failed while chat is off, without calling the service', async () => {
     chatEnabled = false
 
-    expect(await invokeMint('conv-1.turn-1')).toEqual({ ok: false, reason: 'failed' })
+    expect(await invokeMint('conv-1.turn-1')).toEqual({ ok: false, reason: 'not_found' })
     expect(mintUpload).not.toHaveBeenCalled()
   })
 })

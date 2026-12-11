@@ -11,6 +11,7 @@ import type {
   ChatStatus,
   ConversationRef,
   TurnUsage,
+  UploadMint,
   ViewContext
 } from '@swaff-y/thunder-chat-core/headless'
 import type { ThunderSettings } from '../shared/settings'
@@ -30,6 +31,8 @@ export type {
   // TD-073: the conversation a question continues, carried both ways.
   ConversationRef,
   TurnUsage,
+  // TD-114: what a mint answers, as data, so it survives IPC.
+  UploadMint,
   // TD-070: `ChatAskRequest.view` is typed with it, so a consumer of this
   // module can name it without reaching past the preload boundary.
   ViewContext
@@ -192,7 +195,15 @@ export const THUNDER_IPC_CHANNELS = {
    * conversation the renderer supplied and the client adopted is never
    * pushed back — it already has that one.
    */
-  chatConversation: 'thunder:chat:conversation'
+  chatConversation: 'thunder:chat:conversation',
+
+  /**
+   * TD-114: the id of the turn main has just started, pushed the way
+   * `chatConversation` is. The upload card mints by turn, and only main
+   * hears the id from thunder-context.
+   */
+  chatTurnId: 'thunder:chat:turn-id',
+  chatMintUpload: 'thunder:chat:mint-upload'
 } as const
 
 /**
@@ -202,7 +213,7 @@ export const THUNDER_IPC_CHANNELS = {
  * so an attacker who somehow obtained a renderer handle still can't
  * drive arbitrary main-process IPC.
  *
- * `menuAction`, `chatStatus`, `chatUsage` and `chatConversation` are
+ * `menuAction`, `chatStatus`, `chatUsage`, `chatConversation` and `chatTurnId` are
  * intentionally excluded — they're one-way main → renderer channels, not
  * invoke-able. Add new channels here as their handlers ship.
  */
@@ -231,7 +242,8 @@ export const THUNDER_ALLOWLIST: ReadonlyArray<string> = [
   THUNDER_IPC_CHANNELS.chatAsk,
   THUNDER_IPC_CHANNELS.chatCancel,
   THUNDER_IPC_CHANNELS.chatClear,
-  THUNDER_IPC_CHANNELS.chatCapabilities
+  THUNDER_IPC_CHANNELS.chatCapabilities,
+  THUNDER_IPC_CHANNELS.chatMintUpload
 ]
 
 /**
@@ -561,6 +573,18 @@ export interface ThunderApi {
      * while `chatEnabled` is false, the same as `ask` does.
      */
     capabilities: () => Promise<Capabilities | null>
+    /**
+     * TD-114: subscribe to the id of the turn main has started, so the card
+     * an action draws can mint against it. Opaque. Returns an unsubscribe
+     * function.
+     */
+    onTurnId: (callback: (turnId: string) => void) => () => void
+    /**
+     * TD-114: a presigned upload URL for the turn's offered upload, minted
+     * through thunder-context. Never rejects: a refusal is an `UploadMint`
+     * with `ok: false`. The URL is a credential; use it now.
+     */
+    mintUpload: (turnId: string) => Promise<UploadMint>
   }
   /**
    * Generic IPC escape hatch, gated by {@link THUNDER_ALLOWLIST}.
@@ -666,7 +690,15 @@ export const thunderApi: ThunderApi = {
         ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatConversation, handler)
       }
     },
-    capabilities: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatCapabilities)
+    capabilities: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatCapabilities),
+    onTurnId: (callback) => {
+      const handler = (_event: unknown, turnId: string): void => callback(turnId)
+      ipcRenderer.on(THUNDER_IPC_CHANNELS.chatTurnId, handler)
+      return (): void => {
+        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatTurnId, handler)
+      }
+    },
+    mintUpload: (turnId) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatMintUpload, turnId)
   },
   invoke: (channel, ...args) => {
     if (!THUNDER_ALLOWLIST.includes(channel)) {

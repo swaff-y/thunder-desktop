@@ -11,6 +11,10 @@ vi.mock("../../../api/halo", () => ({
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
 
+vi.mock("../../../hooks/useAuth", () => ({
+  useAuth: () => ({ isAuthenticated: true }),
+}));
+
 const WEBSCENE_RECORD: ContentRecord = {
   id: "rec1",
   name: "A Record",

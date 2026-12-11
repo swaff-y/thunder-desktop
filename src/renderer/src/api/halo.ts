@@ -203,9 +203,7 @@ function haloReason(data: unknown): string | undefined {
  *
  * A refusal's copy is `error.message` verbatim, so an unwrapped axios error
  * reads *Request failed with status code 400* while the sentence that would
- * tell the reader what to do — *Record is not in a replaceable state
- * (current: processing)*, or TD-097's *Only one of movie, series or
- * webscene* — sits unread in `response.data`.
+ * tell the reader what to do sits unread in `response.data`.
  *
  * Only the ports whose refusals reach a user use it. A blanket interceptor in
  * `client.ts` would rewrite the message of every failed call in the app, and
@@ -220,25 +218,6 @@ export function haloFailure(error: unknown): Error {
 /** The `onRejected` half of every `.then` that wants halo's words, not axios's. */
 function rethrowWithReason(error: unknown): never {
   throw haloFailure(error);
-}
-
-/**
- * Mints a presigned PUT URL for an entity's picture.
- *
- * **This deletes the current image.** Halo sets `url = nil`, flips `status`
- * to `processing` and bumps `image_version` the moment the URL is issued —
- * before a single byte is uploaded, and nothing undoes it. Call it only once
- * the bytes are in hand: a card that mints on mount has destroyed an avatar
- * for someone who was only reading.
- */
-export function requestUploadUrl(entityType: string, id: string, signal?: AbortSignal) {
-  return client
-    .post<{ data: { id: string; uploadUrl: string } }>(
-      `v1/${encodeURIComponent(entityType)}/${encodeURIComponent(id)}/upload`,
-      undefined,
-      { signal }
-    )
-    .then((r) => r.data.data, rethrowWithReason);
 }
 
 /**

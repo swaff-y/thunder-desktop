@@ -4,13 +4,12 @@ import userEvent from "@testing-library/user-event";
 import ActionCardWebImages from "../ActionCardWebImages";
 import { TOM_HARDY_IMAGES, webImagesAction } from "./fixtures";
 
-const requestUploadUrl = vi.fn();
+const mintUpload = vi.fn();
 const putUpload = vi.fn();
 const fetchEntity = vi.fn();
 const useActionImages = vi.fn(() => ({ slides: [], isLoading: false, isError: false }));
 
 vi.mock("../../../api/halo", () => ({
-  requestUploadUrl: (...args: unknown[]) => requestUploadUrl(...args),
   putUpload: (...args: unknown[]) => putUpload(...args),
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
@@ -37,7 +36,7 @@ function tiles(): HTMLImageElement[] {
 }
 
 beforeEach(() => {
-  requestUploadUrl.mockClear();
+  mintUpload.mockClear();
   putUpload.mockClear();
   fetchEntity.mockClear();
   useActionImages.mockClear();
@@ -45,7 +44,7 @@ beforeEach(() => {
   openInHaloBrowser.mockClear();
   Object.defineProperty(window, "thunder", {
     configurable: true,
-    value: { shell: { openExternal, openInHaloBrowser } },
+    value: { shell: { openExternal, openInHaloBrowser }, chat: { mintUpload } },
   });
 });
 
@@ -207,7 +206,7 @@ describe("ActionCardWebImages", () => {
     render(<ActionCardWebImages action={webImagesAction("gifs of Tom Hardy")} />);
 
     expect(useActionImages).not.toHaveBeenCalled();
-    expect(requestUploadUrl).not.toHaveBeenCalled();
+    expect(mintUpload).not.toHaveBeenCalled();
     expect(putUpload).not.toHaveBeenCalled();
     expect(fetchEntity).not.toHaveBeenCalled();
   });

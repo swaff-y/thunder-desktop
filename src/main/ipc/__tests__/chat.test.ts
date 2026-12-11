@@ -10,11 +10,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
-  AskOptions,
   Capabilities,
   ChatAskResult,
   ConversationRef,
-  TurnUsage
+  StartTurnOptions,
+  TurnUsage,
+  UploadMint
 } from '@swaff-y/thunder-chat-core/headless'
 
 const ipcHandlers = new Map<
@@ -51,13 +52,26 @@ const CAPABILITIES: Capabilities = {
   }
 }
 
-const ask = vi.fn<(options: AskOptions) => Promise<ChatAskResult>>(async () => OK)
+const ask = vi.fn<(options: StartTurnOptions) => Promise<ChatAskResult>>(async () => OK)
 const clearConversation = vi.fn(async () => {})
 const capabilities = vi.fn<() => Promise<Capabilities | null>>(async () => CAPABILITIES)
+const MINTED: UploadMint = { ok: true, uploadUrl: 'https://s3.example/put' }
+const mintUpload = vi.fn<(turnId: string) => Promise<UploadMint>>(async () => MINTED)
 
 vi.mock('@swaff-y/thunder-chat-core/headless', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@swaff-y/thunder-chat-core/headless')>()
-  return { ...actual, createContextClient: () => ({ ask, clearConversation, capabilities }) }
+  return { ...actual, createContextClient: () => ({
+      // TD-114: main asks through `startTurn` to hear the turn id; the tests
+      // keep their `ask` seam and see the settled result.
+      startTurn: async (options: StartTurnOptions) => ({
+        state: 'settled',
+        result: await ask(options)
+      }),
+      clearConversation,
+      capabilities,
+      mintUpload
+    })
+  }
 })
 
 let chatEnabled = true
@@ -340,5 +354,86 @@ describe('chat conversation (TD-073)', () => {
     await first
 
     expect(conversationPushes()).toEqual([])
+  })
+})
+
+const turnIdPushes = (): unknown[] =>
+  vi
+    .mocked(sendToFocused)
+    .mock.calls.filter(([channel]) => channel === THUNDER_IPC_CHANNELS.chatTurnId)
+    .map(([, payload]) => payload)
+
+function invokeMint(turnId: unknown): Promise<UploadMint> {
+  const handler = ipcHandlers.get(THUNDER_IPC_CHANNELS.chatMintUpload)
+  if (!handler) throw new Error('chat mint handler not registered')
+  return Promise.resolve(handler({}, turnId)) as Promise<UploadMint>
+}
+
+describe('chat upload mint (TD-114)', () => {
+  beforeEach(() => {
+    chatEnabled = true
+    vi.clearAllMocks()
+    ask.mockImplementation(async () => OK)
+    mintUpload.mockImplementation(async () => MINTED)
+  })
+
+  it('pushes the id of the turn the client has just started', async () => {
+    ask.mockImplementation(async (options) => {
+      options.onTurnId?.('conv-1.turn-1')
+      return OK
+    })
+
+    await invokeAsk({ question: 'hi' })
+
+    expect(turnIdPushes()).toEqual(['conv-1.turn-1'])
+  })
+
+  it('says nothing for a turn that was superseded', async () => {
+    let settleFirstTurn: (() => void) | undefined
+    let reportFirstTurn: (() => void) | undefined
+    ask.mockImplementationOnce(async (options) => {
+      reportFirstTurn = () => options.onTurnId?.('conv-1.turn-1')
+      await new Promise<void>((resolve) => {
+        settleFirstTurn = resolve
+      })
+      return OK
+    })
+
+    const first = invokeAsk({ question: 'first' })
+    await invokeAsk({ question: 'second' })
+    reportFirstTurn?.()
+    settleFirstTurn?.()
+    await first
+
+    expect(turnIdPushes()).toEqual([])
+  })
+
+  it('mints through thunder-context for the turn it is given', async () => {
+    expect(await invokeMint('conv-1.turn-1')).toEqual(MINTED)
+    expect(mintUpload).toHaveBeenCalledWith('conv-1.turn-1')
+  })
+
+  it('hands a refusal back as data', async () => {
+    mintUpload.mockImplementation(async () => ({ ok: false, reason: 'gone' }))
+
+    expect(await invokeMint('conv-1.turn-1')).toEqual({ ok: false, reason: 'gone' })
+  })
+
+  it.each([
+    ['a missing id', undefined],
+    ['an empty id', ''],
+    ['a non-string id', 7],
+    ['an object', { id: 'conv-1.turn-1' }],
+    ['an over-long id', 'x'.repeat(2049)]
+  ])('refuses %s without calling the service', async (_name, turnId) => {
+    expect(await invokeMint(turnId)).toEqual({ ok: false, reason: 'not_found' })
+    expect(mintUpload).not.toHaveBeenCalled()
+  })
+
+  it('answers failed while chat is off, without calling the service', async () => {
+    chatEnabled = false
+
+    expect(await invokeMint('conv-1.turn-1')).toEqual({ ok: false, reason: 'failed' })
+    expect(mintUpload).not.toHaveBeenCalled()
   })
 })

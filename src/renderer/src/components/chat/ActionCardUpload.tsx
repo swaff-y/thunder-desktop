@@ -14,40 +14,28 @@ import {
   type UploadState,
   type UploadTarget,
 } from "@swaff-y/thunder-chat-core";
-import { fetchEntity, putUpload, requestUploadUrl } from "../../api/halo";
+import { fetchEntity, putUpload } from "../../api/halo";
 import { useActionImages } from "./useActionImages";
 
 /**
  * The card streams the whole file in one PUT with no resume and no stall
  * watchdog, so it refuses the sizes that need those rather than failing
- * forty minutes in. Big video belongs on the upload page.
+ * forty minutes in.
  */
 const MAX_BYTES = 500 * 1024 * 1024;
 const MAX_LABEL = "500 MB";
-
-/** A record's own images are the only ones that can also be video. */
-function acceptFor(entityType: string): string {
-  return entityType === "record" ? "image/*,video/*" : "image/*";
-}
-
-function nounFor(entityType: string): string {
-  return entityType === "record" ? "an image or video" : "an image";
-}
 
 function subjectFor(target: UploadCard["target"]): string {
   return target.name ?? `this ${target.entityType}`;
 }
 
 /** `accept` is a hint the OS picker ignores and a drop bypasses entirely. */
-function rejectionFor(file: File, entityType: string): string | undefined {
-  const allowsVideo = entityType === "record";
-  const isImage = file.type.startsWith("image/");
-  const isVideo = allowsVideo && file.type.startsWith("video/");
-  if (!isImage && !isVideo) {
-    return `${file.name} is not ${nounFor(entityType)}. Nothing was uploaded.`;
+function rejectionFor(file: File): string | undefined {
+  if (!file.type.startsWith("image/")) {
+    return `${file.name} is not an image. Nothing was uploaded.`;
   }
   if (file.size > MAX_BYTES) {
-    return `${file.name} is larger than ${MAX_LABEL}. Upload it from the record page instead — this card cannot resume a stalled transfer.`;
+    return `${file.name} is larger than ${MAX_LABEL}. This card cannot resume a stalled transfer.`;
   }
   return undefined;
 }
@@ -56,9 +44,10 @@ function rejectionFor(file: File, entityType: string): string | undefined {
  * TD-079: waits until Halo will accept a mint, and answers whether to go
  * ahead.
  *
- * `POST /upload` refuses a subject that is mid-pipeline — and minting is
+ * Halo refuses an upload for a subject that is mid-pipeline — and minting is
  * itself what puts one there, so an attempt that dies after minting turns
- * every retry into a guaranteed 400. This `GET` is allowed where the mint is
+ * every retry into a guaranteed 400. thunder-context mints on the card's
+ * behalf (TD-114) but the pipeline it triggers is the same. This `GET` is allowed where the mint is
  * not because **reading is not destructive**: it is the only way to know
  * before writing, and the file's other comments all argue for touching
  * nothing.
@@ -101,26 +90,28 @@ async function readyToMint(
  * it run by `createUploadFlow` (TCC-011).
  *
  * The card is handed a target and never a URL, because minting one is not a
- * read. `POST /v1/{entityType}/{id}/upload` clears the picture and bumps
- * `image_version` before a byte arrives, so nothing here touches the network
+ * read. Thunder-context's mint (`POST /v1/turns/:tid/upload`, TD-114) has
+ * Halo clear the picture and bump `image_version` before a byte arrives, so nothing here touches the network
  * until someone has chosen a file — and it confirms first when there is
  * something to destroy.
  */
 export default function ActionCardUpload({
   action,
+  turnId,
 }: {
   action: ChatAction;
+  turnId: string | undefined;
 }): React.JSX.Element | null {
   // HALO-280: a webscene's pictures are its record's, and halo has no
   // `POST /v1/webscene/{id}/upload` for this card to call.
   if (action.target?.entityType === "webscene") return null;
-  const card = toUploadCard(action);
+  const card = toUploadCard(action, turnId);
   if (card === undefined) return null;
   return <UploadCardBody card={card} />;
 }
 
 function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
-  const { target, title, replacesExisting } = card;
+  const { target, title, replacesExisting, turnId } = card;
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [isOver, setIsOver] = useState(false);
@@ -132,7 +123,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
   // result nobody will see, and an upload nobody can cancel behind it.
   useEffect(() => () => preflightRef.current?.abort(), []);
 
-  const [flow] = useState(() => createUploadFlow({ target, replacesExisting }, HALO_PORTS));
+  const [flow] = useState(() => createUploadFlow({ target, turnId, replacesExisting }, HALO_PORTS));
   const state = useSyncExternalStore(flow.subscribe, () => flow.state);
 
   // Only once the upload is done — reading the entity any earlier would put a
@@ -181,7 +172,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
     const file = files?.[0];
     if (files === null || file === undefined) return;
 
-    const rejection = rejectionFor(file, target.entityType);
+    const rejection = rejectionFor(file);
     if (rejection !== undefined) {
       setNotice(rejection);
       return;
@@ -264,12 +255,12 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
             onDrop={handleDrop}
           >
             <span>
-              Drop {nounFor(target.entityType)} here, or <strong>choose a file</strong>
+              Drop an image here, or <strong>choose a file</strong>
             </span>
             <input
               className="visually-hidden"
               type="file"
-              accept={acceptFor(target.entityType)}
+              accept="image/*"
               onChange={handleChange}
             />
           </label>
@@ -510,7 +501,8 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
 }
 
 const HALO_PORTS: UploadPorts = {
-  mint: (target, signal) => requestUploadUrl(target.entityType, target.id, signal),
+  // The signal stays behind: it cannot cross IPC, and the mint is one short call.
+  mint: (turnId) => window.thunder.chat.mintUpload(turnId),
   // `UploadFile` is opaque to the package so React Native can pass its own
   // shape; on the web it is always the `File` the drop zone handed to `start`.
   put: (uploadUrl, file: UploadFile, onProgress, signal) =>

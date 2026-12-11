@@ -15,6 +15,7 @@ import {
   clearSessionEndedNotice,
   isSessionEnded,
   migratePasswordToRefreshToken,
+  noteSessionEnded,
   reauthenticate,
   sessionEndedNotice,
   signInRefusal,
@@ -28,6 +29,8 @@ const REFRESH_BODY = {
 };
 
 const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+
+const HALO_REFUSAL = { status: "fail", statusCode: 403, message: MAINTENANCE };
 
 const LOGIN_BODY = {
   statusCode: 200,
@@ -86,24 +89,13 @@ describe("reauthenticate", () => {
     expect(body).toEqual({ refresh_token: "refresh-1", app: "thunder" });
   });
 
-  it("records the server's sentence when the refresh is refused with a 403", async () => {
-    vi.spyOn(axios, "post").mockRejectedValue(
-      statusFailure(403, undefined, { status: "fail", statusCode: 403, message: MAINTENANCE })
-    );
-
-    await expect(reauthenticate()).rejects.toBeInstanceOf(AxiosError);
-
-    expect(sessionEndedNotice()).toBe(MAINTENANCE);
-    expect(sessionEndedNotice()).toBe(MAINTENANCE);
-    expect(stored?.refreshToken).toBe("refresh-1");
-  });
-
-  it("records no notice for a refresh that fails any other way", async () => {
-    vi.spyOn(axios, "post").mockRejectedValue(statusFailure(401));
+  it("leaves no notice behind when the refresh is refused: only the session-ending site writes it", async () => {
+    vi.spyOn(axios, "post").mockRejectedValue(statusFailure(403, undefined, HALO_REFUSAL));
 
     await expect(reauthenticate()).rejects.toBeInstanceOf(AxiosError);
 
     expect(sessionEndedNotice()).toBeNull();
+    expect(stored?.refreshToken).toBe("refresh-1");
   });
 
   it("writes back the refresh token it was handed, not the response's", async () => {
@@ -166,7 +158,11 @@ describe("isSessionEnded", () => {
   });
 
   it("is true for a refresh Halo refuses for this app", () => {
-    expect(isSessionEnded(statusFailure(403))).toBe(true);
+    expect(isSessionEnded(statusFailure(403, undefined, HALO_REFUSAL))).toBe(true);
+  });
+
+  it("is false for a gateway 403, which says nothing about the account", () => {
+    expect(isSessionEnded(statusFailure(403, undefined, { message: "Forbidden" }))).toBe(false);
   });
 
   it("is true when there was no refresh token to send", () => {
@@ -190,13 +186,17 @@ describe("isSessionEnded", () => {
 
 describe("signInRefusal", () => {
   it("is the body's message on a 403", () => {
-    expect(
-      signInRefusal(statusFailure(403, undefined, { message: MAINTENANCE }))
-    ).toBe(MAINTENANCE);
+    expect(signInRefusal(statusFailure(403, undefined, HALO_REFUSAL))).toBe(MAINTENANCE);
   });
 
-  it("falls back to a fixed sentence when the body has no message", () => {
-    expect(signInRefusal(statusFailure(403))).toBe("This account can't sign in to Thunder.");
+  it("falls back to a fixed sentence when Halo's envelope has no message", () => {
+    expect(signInRefusal(statusFailure(403, undefined, { status: "fail" }))).toBe(
+      "This account can't sign in to Thunder."
+    );
+  });
+
+  it("is null for a gateway 403", () => {
+    expect(signInRefusal(statusFailure(403, undefined, { message: "Forbidden" }))).toBeNull();
   });
 
   it("is null for a wrong password, an outage and a non-axios error", () => {
@@ -204,6 +204,21 @@ describe("signInRefusal", () => {
     expect(signInRefusal(statusFailure(500))).toBeNull();
     expect(signInRefusal(transportFailure())).toBeNull();
     expect(signInRefusal(new Error("boom"))).toBeNull();
+  });
+});
+
+describe("noteSessionEnded", () => {
+  it("records Halo's sentence for the login screen", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
+
+    expect(sessionEndedNotice()).toBe(MAINTENANCE);
+  });
+
+  it("overwrites a stale notice when the session ends for another reason", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
+    noteSessionEnded(statusFailure(401));
+
+    expect(sessionEndedNotice()).toBeNull();
   });
 });
 

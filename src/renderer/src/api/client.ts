@@ -1,6 +1,6 @@
 import axios from "axios";
 import { API_URL } from "../config/env";
-import { isSessionEnded, reauthenticate } from "./auth";
+import { isSessionEnded, noteSessionEnded, reauthenticate } from "./auth";
 
 interface CachedCreds {
   token: string;
@@ -100,7 +100,10 @@ client.interceptors.response.use(
         // alone, so a later request succeeds once the backend is reachable.
         // Clearing here would end a 30-day session over a blip, and the
         // record is the only copy of the credential.
-        if (isSessionEnded(reauthError)) await endSession();
+        if (isSessionEnded(reauthError)) {
+          noteSessionEnded(reauthError);
+          await endSession();
+        }
         return Promise.reject(error);
       }
 

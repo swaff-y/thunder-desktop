@@ -12,6 +12,7 @@ import {
   clearSessionEndedNotice,
   isSessionEnded,
   migratePasswordToRefreshToken,
+  noteSessionEnded,
   reauthenticate,
   type FreshCreds,
 } from "../api/auth";
@@ -183,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           } catch (error) {
             console.error("[useAuth] refresh-token migration failed:", errorMessage(error));
+            noteSessionEnded(error);
             await window.thunder?.auth.clear();
             if (!cancelled) setCachedCreds(null);
             return;
@@ -206,7 +208,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // record. A boot while the backend is busy or the laptop is
             // offline falls through to logged-out for this launch and
             // leaves the credential in place to try again.
-            if (isSessionEnded(error)) await window.thunder?.auth.clear();
+            if (isSessionEnded(error)) {
+              noteSessionEnded(error);
+              await window.thunder?.auth.clear();
+            }
           }
         } else if (creds) {
           // expired token, no refresh token — clear silently.
@@ -318,7 +323,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const fresh = await reauthenticate();
         setState(signedInState(fresh));
       } catch (error) {
-        if (isSessionEnded(error)) await logout();
+        if (isSessionEnded(error)) {
+          noteSessionEnded(error);
+          await logout();
+        }
       }
     };
     window.addEventListener("focus", handleFocus);

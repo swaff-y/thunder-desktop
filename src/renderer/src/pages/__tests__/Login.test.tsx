@@ -6,9 +6,9 @@
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThunderBiometricStatus } from "../../../../preload/thunder-api";
-import { clearSessionEndedNotice } from "../../api/auth";
+import { clearSessionEndedNotice, noteSessionEnded } from "../../api/auth";
 import { statusFailure } from "../../api/__tests__/axios-failures";
 
 const login = vi.fn(async () => {});
@@ -52,12 +52,14 @@ beforeEach(() => {
 });
 
 /** Fills the form and submits it, optionally checking the opt-in first. */
-async function signIn(options: { optIn?: boolean } = {}): Promise<void> {
+async function signIn(
+  options: { optIn?: boolean; email?: string; password?: string } = {}
+): Promise<void> {
   fireEvent.change(screen.getByPlaceholderText("Email"), {
-    target: { value: "kyle@example.com" },
+    target: { value: options.email ?? "kyle@example.com" },
   });
   fireEvent.change(screen.getByPlaceholderText("Password"), {
-    target: { value: "hunter2" },
+    target: { value: options.password ?? "hunter2" },
   });
   if (options.optIn) {
     fireEvent.click(screen.getByLabelText("Remember my password for Touch ID"));
@@ -65,6 +67,10 @@ async function signIn(options: { optIn?: boolean } = {}): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
   await waitFor(() => expect(login).toHaveBeenCalled());
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("the opt-in", () => {
   it("is not rendered where Touch ID is unavailable", () => {
@@ -180,14 +186,13 @@ describe("the unlock button", () => {
 
 describe("a refused account (TD-113)", () => {
   const MAINTENANCE = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+  const HALO_REFUSAL = { status: "fail", statusCode: 403, message: MAINTENANCE };
 
   it("shows Halo's sentence on a 403 login and stays on the login screen", async () => {
-    login.mockRejectedValue(statusFailure(403, undefined, { message: MAINTENANCE }));
+    login.mockRejectedValue(statusFailure(403, undefined, HALO_REFUSAL));
     render(<Login />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "admin@example.com" } });
-    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "hunter2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    await signIn({ email: "admin@example.com" });
 
     expect(await screen.findByText(MAINTENANCE)).toBeInTheDocument();
     expect(screen.queryByText("Invalid email or password")).not.toBeInTheDocument();
@@ -198,27 +203,21 @@ describe("a refused account (TD-113)", () => {
     login.mockRejectedValue(statusFailure(401));
     render(<Login />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "kyle@example.com" } });
-    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "nope" } });
-    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    await signIn({ password: "nope" });
 
     expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
   });
 
-  it("shows the sentence that ended the session when it mounts", async () => {
-    const { reauthenticate } = await import("../../api/auth");
-    window.thunder = {
-      auth: { get: async () => ({ token: "t", apiKey: "k", refreshToken: "r" }), set: vi.fn() },
-    } as unknown as typeof window.thunder;
-    const axios = (await import("axios")).default;
-    vi.spyOn(axios, "post").mockRejectedValue(
-      statusFailure(403, undefined, { message: MAINTENANCE })
-    );
-    await reauthenticate().catch(() => {});
+  it("shows the sentence that ended the session when it mounts, tied to both fields", () => {
+    noteSessionEnded(statusFailure(403, undefined, HALO_REFUSAL));
 
     render(<Login />);
 
     expect(screen.getByText(MAINTENANCE)).toBeInTheDocument();
+    for (const field of [screen.getByPlaceholderText("Email"), screen.getByPlaceholderText("Password")]) {
+      expect(field).toHaveAccessibleDescription(MAINTENANCE);
+      expect(field).toBeInvalid();
+    }
   });
 
   it("shows a refused unlock's sentence and refreshes the Touch ID status", async () => {

@@ -215,9 +215,20 @@ describe('unlock', () => {
     expect(existsSync(BIOMETRIC_PATH)).toBe(false)
   })
 
+  it('treats a gateway 403 as transient and keeps the password', async () => {
+    await optIn()
+    fetchMock.mockResolvedValue(loginResponse({ message: 'Forbidden' }, 403))
+
+    expect(await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)).toEqual({
+      ok: false,
+      failure: 'transient'
+    })
+    expect(existsSync(BIOMETRIC_PATH)).toBe(true)
+  })
+
   it('falls back to a fixed sentence when the refusal carries no message', async () => {
     await optIn()
-    fetchMock.mockResolvedValue(loginResponse({}, 403))
+    fetchMock.mockResolvedValue(loginResponse({ status: 'fail', statusCode: 403 }, 403))
 
     expect(await invoke(THUNDER_IPC_CHANNELS.biometricUnlock)).toEqual({
       ok: false,

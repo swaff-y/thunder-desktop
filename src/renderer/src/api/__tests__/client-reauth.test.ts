@@ -100,13 +100,26 @@ describe("401 interceptor", () => {
   it("clears and redirects with the server's sentence when the refresh is refused (403)", async () => {
     const message = "This is a maintenance account. Sign in to Thunder with a viewer account.";
     plan = ["401"];
-    refresh.mockRejectedValue(statusFailure(403, undefined, { message }));
+    refresh.mockRejectedValue(
+      statusFailure(403, undefined, { status: "fail", statusCode: 403, message })
+    );
 
     await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
 
     expect(clear).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#/login");
     expect(sessionEndedNotice()).toBe(message);
+  });
+
+  it("does not clear when a gateway answers the refresh with a bare 403", async () => {
+    plan = ["401"];
+    refresh.mockRejectedValue(statusFailure(403, undefined, { message: "Forbidden" }));
+
+    await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
+
+    expect(clear).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/records");
+    expect(sessionEndedNotice()).toBeNull();
   });
 
   it("clears when the refresh body was malformed (400)", async () => {

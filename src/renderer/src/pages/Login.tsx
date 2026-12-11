@@ -67,17 +67,11 @@ export default function Login() {
       return;
     }
     if (result.failure === "cancelled") return;
-    if (result.failure === "refused") {
-      // TD-113: main has forgotten the password here too.
-      await refreshBiometricStatus();
-      setError(result.message);
-      return;
-    }
-    if (result.failure === "rejected") {
+    if (result.failure === "rejected" || result.failure === "refused") {
       // Main has forgotten the password, so the button must go with it.
       await refreshBiometricStatus();
     }
-    setError(UNLOCK_MESSAGES[result.failure]);
+    setError(result.failure === "refused" ? result.message : UNLOCK_MESSAGES[result.failure]);
   };
 
   if (loading) {
@@ -109,6 +103,8 @@ export default function Login() {
                 placeholder="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={error ? true : undefined}
                 required
               />
             </Form.Group>
@@ -119,6 +115,8 @@ export default function Login() {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-describedby={error ? "login-error" : undefined}
+                aria-invalid={error ? true : undefined}
                 required
               />
             </Form.Group>
@@ -151,7 +149,7 @@ export default function Login() {
               </Form.Group>
             )}
 
-            {error && <Alert className="login-error">{error}</Alert>}
+            {error && <Alert id="login-error" className="login-error">{error}</Alert>}
 
             <Button type="submit" className="btn-cta w-100" disabled={!email || !password}>
               Login

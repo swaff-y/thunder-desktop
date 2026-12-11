@@ -24,7 +24,7 @@ import {
   type ThunderBiometricUnlockResult
 } from '../../preload/thunder-api'
 import { errorMessage } from '../../shared/errors'
-import { HALO_APP, SIGN_IN_REFUSED } from '../../shared/halo-app'
+import { HALO_APP, refusalMessage } from '../../shared/halo-app'
 import { isPlainObject } from '../lib/json'
 import { safeStorageCrypto, writeAuthCredentials } from './auth'
 import { forget, has, recall, remember } from './biometric-store'
@@ -68,18 +68,6 @@ interface LoginEnvelope {
   }
 }
 
-async function refusalMessage(response: Response): Promise<string> {
-  try {
-    const body: unknown = await response.json()
-    if (isPlainObject(body) && typeof body.message === 'string' && body.message.length > 0) {
-      return body.message
-    }
-  } catch {
-    // A 403 with no JSON body still means refused.
-  }
-  return SIGN_IN_REFUSED
-}
-
 function isRememberRequest(value: unknown): value is { email: string; password: string } {
   if (!isPlainObject(value)) return false
   return (
@@ -119,8 +107,11 @@ async function replayLogin(login: {
     return { ok: false, failure: 'rejected' }
   }
   if (response.status === 403) {
-    forget(storePath())
-    return { ok: false, failure: 'refused', message: await refusalMessage(response) }
+    const message = refusalMessage(await response.json().catch(() => null))
+    if (message !== null) {
+      forget(storePath())
+      return { ok: false, failure: 'refused', message }
+    }
   }
   if (!response.ok) {
     console.warn(`[biometric] replay failed with ${response.status}`)

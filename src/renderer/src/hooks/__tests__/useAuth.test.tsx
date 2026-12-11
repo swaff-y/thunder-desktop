@@ -29,7 +29,8 @@ vi.mock("../../api/auth", async (importOriginal) => ({
   migratePasswordToRefreshToken: vi.fn(),
 }));
 
-const { reauthenticate, migratePasswordToRefreshToken } = await import("../../api/auth");
+const { reauthenticate, migratePasswordToRefreshToken, clearSessionEndedNotice, sessionEndedNotice } =
+  await import("../../api/auth");
 const reauth = vi.mocked(reauthenticate);
 const migrate = vi.mocked(migratePasswordToRefreshToken);
 
@@ -105,6 +106,7 @@ beforeEach(() => {
   localStorage.clear();
   reauth.mockReset();
   migrate.mockReset();
+  clearSessionEndedNotice();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -191,6 +193,17 @@ describe("boot check — expired access token (TD-093)", () => {
       email: "kyle@example.com",
       refreshToken: "refresh-1",
     };
+  });
+
+  it("leaves Halo's refusal for the login screen when the refresh is refused (403)", async () => {
+    const message = "This is a maintenance account. Sign in to Thunder with a viewer account.";
+    reauth.mockRejectedValue(statusFailure(403, undefined, { status: "fail", statusCode: 403, message }));
+
+    await boot();
+
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("signed out")).toBeInTheDocument();
+    expect(sessionEndedNotice()).toBe(message);
   });
 
   it("refreshes and signs the user in", async () => {

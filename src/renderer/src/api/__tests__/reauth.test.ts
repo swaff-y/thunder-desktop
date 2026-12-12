@@ -20,7 +20,7 @@ import {
   sessionEndedNotice,
   signInRefusal,
 } from "../auth";
-import { getCachedCreds, setCachedCreds } from "../client";
+import { getAuthHeaders, setCachedCreds } from "../client";
 import { statusFailure, transportFailure } from "./axios-failures";
 
 const REFRESH_BODY = {
@@ -128,7 +128,10 @@ describe("reauthenticate", () => {
 
     await reauthenticate();
 
-    expect(getCachedCreds()).toEqual({ token: "new-access", apiKey: "new-key" });
+    expect(getAuthHeaders()).toEqual({
+      Authorization: "Bearer new-access",
+      "x-api-key": "new-key",
+    });
   });
 
   it("throws ReauthUnavailable when the record carries no refresh token", async () => {
@@ -251,7 +254,10 @@ describe("migratePasswordToRefreshToken", () => {
       email: "kyle@example.com",
       refreshToken: "minted-refresh",
     });
-    expect(getCachedCreds()).toEqual({ token: "migrated-access", apiKey: "migrated-key" });
+    expect(getAuthHeaders()).toEqual({
+      Authorization: "Bearer migrated-access",
+      "x-api-key": "migrated-key",
+    });
   });
 
   it("throws when the one login fails, leaving the caller to re-login the user", async () => {

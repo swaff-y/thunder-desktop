@@ -13,10 +13,6 @@ export function setCachedCreds(creds: CachedCreds | null): void {
   cached = creds;
 }
 
-export function getCachedCreds(): CachedCreds | null {
-  return cached;
-}
-
 export function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   if (cached?.token) headers.Authorization = `Bearer ${cached.token}`;

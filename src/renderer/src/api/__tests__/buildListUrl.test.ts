@@ -6,7 +6,6 @@ const get = vi.fn();
 vi.mock("../client", () => ({
   default: { get: (...args: unknown[]) => get(...args) },
   getAuthHeaders: () => ({}),
-  getCachedCreds: () => null,
 }));
 
 describe("buildListUrl gender", () => {

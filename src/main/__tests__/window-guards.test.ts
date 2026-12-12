@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const openExternalMock = vi.fn()
 
 vi.mock('electron', () => ({
+  ipcMain: { handle: vi.fn() },
   shell: {
     openExternal: (...args: unknown[]) => openExternalMock(...args)
   }
@@ -30,12 +31,15 @@ function guardedWindow(appUrl: string): {
   } as unknown as WebContents
 
   guardAppWindow(contents, appUrl)
+  if (!openHandler || !navigateListener) throw new Error('guardAppWindow registered no handlers')
+  const handleOpen = openHandler
+  const handleNavigate = navigateListener
 
   return {
-    open: (url) => openHandler!({ url }),
+    open: (url) => handleOpen({ url }),
     navigate: (url) => {
       const preventDefault = vi.fn()
-      navigateListener!({ preventDefault }, url)
+      handleNavigate({ preventDefault }, url)
       return preventDefault.mock.calls.length > 0
     }
   }
@@ -48,6 +52,7 @@ const DEV_APP = 'http://localhost:5173/'
 beforeEach(() => {
   openExternalMock.mockReset()
   openExternalMock.mockResolvedValue(undefined)
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 
 describe('window open handler', () => {
@@ -63,8 +68,8 @@ describe('window open handler', () => {
     expect(open(url)).toEqual({ action: 'deny' })
   })
 
-  it.each(['https://example.test/page', 'http://example.test/page'])(
-    'opens %s in the system browser',
+  it.each(['https://example.test/page', 'http://example.test/page', 'mailto:a@example.test'])(
+    'hands %s to the OS',
     (url) => {
       guardedWindow(FILE_APP).open(url)
 
@@ -86,6 +91,7 @@ describe('will-navigate', () => {
   it.each([
     ['a third-party URL', 'https://example.test/'],
     ['a different file path', 'file:///etc/passwd'],
+    ['the app path on another file host', FILE_APP.replace('file:///', 'file://evil.test/')],
     ['a javascript: URL', 'javascript:alert(1)'],
     ['an unparseable target', 'not a url']
   ])('blocks %s from a packaged app', (_label, url) => {

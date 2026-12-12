@@ -138,15 +138,13 @@ export function createMainWindow(): BrowserWindow {
     win.show()
   })
 
-  const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
-  const builtPage = join(__dirname, '../renderer/index.html')
-  guardAppWindow(win.webContents, devUrl ?? pathToFileURL(builtPage).href)
-
-  if (devUrl) {
-    win.loadURL(devUrl)
-  } else {
-    win.loadFile(builtPage)
-  }
+  // One URL for both the guard and the load, so the guard's idea of the app
+  // page is exactly the page that was loaded.
+  const appUrl =
+    (is.dev && process.env['ELECTRON_RENDERER_URL']) ||
+    pathToFileURL(join(__dirname, '../renderer/index.html')).href
+  guardAppWindow(win.webContents, appUrl)
+  win.loadURL(appUrl)
 
   return win
 }

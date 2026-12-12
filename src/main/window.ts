@@ -1,8 +1,10 @@
 import { app, BrowserWindow, Menu, nativeTheme, screen } from 'electron'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { buildMenu } from './menu'
+import { guardAppWindow } from './window-guards'
 import { resolveThemePreference } from './ipc/settings'
 import { resolveTheme, THEME_BACKGROUND } from '../shared/settings'
 import {
@@ -136,11 +138,13 @@ export function createMainWindow(): BrowserWindow {
     win.show()
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'))
-  }
+  // One URL for both the guard and the load, so the guard's idea of the app
+  // page is exactly the page that was loaded.
+  const appUrl =
+    (is.dev && process.env['ELECTRON_RENDERER_URL']) ||
+    pathToFileURL(join(__dirname, '../renderer/index.html')).href
+  guardAppWindow(win.webContents, appUrl)
+  win.loadURL(appUrl)
 
   return win
 }

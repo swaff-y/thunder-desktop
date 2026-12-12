@@ -9,8 +9,9 @@
  *
  * Lifted from halo-desktop's `window.ts`; the allowlist is broader
  * here because this path serves user-clicked links inside the embedded
- * browser (where `mailto:`/`tel:` are legitimate), not the chrome's
- * own window-open handler.
+ * browser and chat answers, where `mailto:`/`tel:` are legitimate.
+ * TD-107: the main window's own window-open handler shares it, so a
+ * middle-clicked link reaches the OS under the same rules as a click.
  */
 
 import { ipcMain, shell } from 'electron'

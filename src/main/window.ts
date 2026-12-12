@@ -1,8 +1,10 @@
 import { app, BrowserWindow, Menu, nativeTheme, screen } from 'electron'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { buildMenu } from './menu'
+import { guardAppWindow } from './window-guards'
 import { resolveThemePreference } from './ipc/settings'
 import { resolveTheme, THEME_BACKGROUND } from '../shared/settings'
 import {
@@ -136,10 +138,14 @@ export function createMainWindow(): BrowserWindow {
     win.show()
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  const builtPage = join(__dirname, '../renderer/index.html')
+  guardAppWindow(win.webContents, devUrl ?? pathToFileURL(builtPage).href)
+
+  if (devUrl) {
+    win.loadURL(devUrl)
   } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(builtPage)
   }
 
   return win

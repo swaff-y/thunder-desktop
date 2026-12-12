@@ -52,6 +52,16 @@ export function resolveAuthToken(): string | undefined {
 }
 
 /**
+ * TD-117: the two values the proxy header hook sends, read per request so
+ * a refreshed token applies to the next one. The refresh token, email and
+ * password stay out of the hook's reach.
+ */
+export function resolveProxyCredentials(): { token: string; apiKey: string } | null {
+  const creds = getCredentials(credentialsPath(), safeStorageCrypto)
+  return creds === null ? null : { token: creds.token, apiKey: creds.apiKey }
+}
+
+/**
  * TD-094: the one write path into the credential record from outside
  * this module. A Touch ID unlock mints its session in main, so main is
  * what has to persist it — and it goes through `setCredentials` like

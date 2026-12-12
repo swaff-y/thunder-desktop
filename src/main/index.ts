@@ -2,6 +2,7 @@ import { app, BrowserWindow, nativeImage } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { createMainWindow } from './window'
+import { registerProxyAuth } from './proxy-auth'
 import { registerAuthHandlers } from './ipc/auth'
 import { registerBiometricHandlers } from './ipc/biometric'
 import { registerBrowserContextMenuHandlers } from './ipc/browser-context-menu'
@@ -62,6 +63,7 @@ app.whenReady().then(() => {
   registerBrowserDetectHandlers()
   const browserDownload = registerBrowserDownloadHandlers()
   registerBrowserContextMenuHandlers(browserDownload)
+  registerProxyAuth()
   createMainWindow()
 
   app.on('activate', () => {

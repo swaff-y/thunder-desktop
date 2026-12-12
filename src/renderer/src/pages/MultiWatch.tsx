@@ -10,7 +10,7 @@ import {
   IoVolumeMute,
 } from "react-icons/io5";
 import { useCart } from "../hooks/useCart";
-import { buildAuthProxyUrl, watchRecord, likeRecord } from "../api/halo";
+import { getProxyUrl, watchRecord, likeRecord } from "../api/halo";
 import VideoPlayer from "../components/shared/VideoPlayer";
 import { isMuted, resolveActiveId } from "./multiwatch-audio";
 
@@ -104,7 +104,7 @@ export default function MultiWatch() {
               onDoubleClick={() => handleExpand(item.id)}
             >
               <VideoPlayer
-                src={buildAuthProxyUrl(item.id)}
+                src={getProxyUrl(item.id)}
                 className="multi-watch-player"
                 muted={isMuted(item.id, activeId)}
                 controls={isExpanded}

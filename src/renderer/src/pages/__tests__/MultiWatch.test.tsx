@@ -13,7 +13,7 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("../../api/halo", () => ({
-  buildAuthProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
+  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
 }));

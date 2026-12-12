@@ -1,5 +1,5 @@
 import axios from "axios";
-import client, { getAuthHeaders, getCachedCreds } from "./client";
+import client, { getAuthHeaders } from "./client";
 import type {
   ActorGender,
   PaginatedResponse,
@@ -208,16 +208,6 @@ export function putUpload(
 // Video proxy URL builder
 export function getProxyUrl(recordId: string): string {
   return `${API_URL}v1/proxy/${recordId}`;
-}
-
-// Authenticated video URL — appends stored tokens as query params
-export function buildAuthProxyUrl(recordId: string): string {
-  const base = getProxyUrl(recordId);
-  const creds = getCachedCreds();
-  const token = creds?.token ?? "";
-  const apiKey = creds?.apiKey ?? "";
-  const sep = base.includes("?") ? "&" : "?";
-  return `${base}${sep}token=${encodeURIComponent(token)}&api_key=${encodeURIComponent(apiKey)}`;
 }
 
 // Auth

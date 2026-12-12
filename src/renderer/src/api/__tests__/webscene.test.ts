@@ -7,7 +7,6 @@ vi.mock("../client", () => ({
     get: (...args: unknown[]) => get(...args),
   },
   getAuthHeaders: () => ({}),
-  getCachedCreds: () => null,
 }));
 
 const { fetchWebsceneRecords, fetchWebscenes } = await import("../halo");

@@ -11,7 +11,7 @@ const fetchRecord = vi.fn();
 vi.mock("../../api/halo", () => ({
   fetchRecord: (...args: unknown[]) => fetchRecord(...args),
   fetchCategoryItems: vi.fn(async () => ({ data: [], meta: {} })),
-  buildAuthProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
+  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
 }));

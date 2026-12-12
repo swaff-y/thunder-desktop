@@ -4,9 +4,11 @@ import { THUNDER_IPC_CHANNELS, type ThunderAuthCredentials } from '../../preload
 import {
   clearCredentials,
   getCredentials,
+  getRequestCredentials,
   getToken,
   setCredentials,
-  type CryptoAdapter
+  type CryptoAdapter,
+  type RequestCredentials
 } from './auth-io'
 import { AUTH_CREDENTIALS_FILENAME } from '../userdata-seed'
 
@@ -49,6 +51,15 @@ function isValidAuthPayload(value: unknown): value is ThunderAuthCredentials {
  */
 export function resolveAuthToken(): string | undefined {
   return getToken(credentialsPath(), safeStorageCrypto) ?? undefined
+}
+
+/**
+ * TD-117: the two values the proxy header hook sends, read per request so
+ * a refreshed token applies to the next one. Only those two fields are
+ * decrypted; the email and refresh token stay sealed.
+ */
+export function resolveProxyCredentials(): RequestCredentials | null {
+  return getRequestCredentials(credentialsPath(), safeStorageCrypto)
 }
 
 /**

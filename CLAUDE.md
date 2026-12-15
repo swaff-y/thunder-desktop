@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Thunder Desktop is an Electron + React desktop app. Its siblings are [halo-desktop](~/ruby_sei/halo-desktop/), the other Electron client, and [halo](~/ruby_sei/halo/), the Ruby API on AWS that both talk to. AI chat comes from [thunder-core](~/ruby_sei/thunder-chat-core/) and [thunder-context](~/ruby_sei/thunder-context/); the chat logic does not live here.
+Thunder Desktop is an Electron + React desktop app. Its siblings are [halo-desktop](~/ruby_sei/halo-desktop/), the other Electron client, and [halo](~/ruby_sei/halo/), the Ruby API on AWS that both talk to. AI chat comes from [thunder-core](~/ruby_sei/thunder-chat-core/) (checked out under its old folder name) and [thunder-context](~/ruby_sei/thunder-context/); the chat logic does not live here.
 
 ## Ticketing
 

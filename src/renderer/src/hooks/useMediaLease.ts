@@ -20,5 +20,8 @@ export function useMediaLease(recordId: string) {
     refetchIntervalInBackground: true,
     retry: shouldRetryMediaLease,
     enabled: isAuthenticated && !!recordId,
+    // A lease nobody watches may expire before the next mount reads it.
+    gcTime: 0,
+    meta: { persist: false },
   });
 }

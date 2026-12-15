@@ -45,10 +45,14 @@ describe('cache', () => {
     expect(dehydrated.buster).toBe('test')
   })
 
-  it('persists data queries but never a media lease', async () => {
+  it('persists data queries but not one that opts out', async () => {
     const client = new QueryClient()
     client.setQueryData(['record', 'r1'], { id: 'r1' })
-    client.setQueryData(['media', 'r1'], { url: 'https://s3.test/x' })
+    await client.prefetchQuery({
+      queryKey: ['media', 'r1'],
+      queryFn: () => ({ url: 'https://s3.test/x' }),
+      meta: { persist: false }
+    })
     const persisted = client
       .getQueryCache()
       .getAll()

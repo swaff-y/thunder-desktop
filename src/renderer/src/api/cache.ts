@@ -22,10 +22,10 @@ export const queryClient = new QueryClient({
   }
 })
 
-// A media lease is a presigned URL that must not outlive its own window on
-// disk, and a fresh one is a single request away.
+// A query opts out with `meta: { persist: false }`, as a media lease does: a
+// presigned URL must not outlive its own window on disk.
 export function shouldPersistQuery(query: Query): boolean {
-  return query.queryKey[0] !== 'media' && defaultShouldDehydrateQuery(query)
+  return query.meta?.persist !== false && defaultShouldDehydrateQuery(query)
 }
 
 const idbStorage = {

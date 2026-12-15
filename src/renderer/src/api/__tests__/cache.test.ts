@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { persistQueryClientSave } from '@tanstack/react-query-persist-client'
 import { QueryClient } from '@tanstack/react-query'
-import { PERSIST_KEY, cacheBuster, cacheMaxAge, createPersister, queryClient } from '../cache'
+import { PERSIST_KEY, cacheBuster, cacheMaxAge, createPersister, queryClient, shouldPersistQuery } from '../cache'
 
 describe('cache', () => {
   it('queryClient gcTime stays under presigned-URL TTL', () => {
@@ -43,5 +43,17 @@ describe('cache', () => {
     expect(key).toBe(PERSIST_KEY)
     const dehydrated = JSON.parse(raw as string)
     expect(dehydrated.buster).toBe('test')
+  })
+
+  it('persists data queries but never a media lease', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['record', 'r1'], { id: 'r1' })
+    client.setQueryData(['media', 'r1'], { url: 'https://s3.test/x' })
+    const persisted = client
+      .getQueryCache()
+      .getAll()
+      .filter((q) => shouldPersistQuery(q))
+      .map((q) => q.queryKey[0])
+    expect(persisted).toEqual(['record'])
   })
 })

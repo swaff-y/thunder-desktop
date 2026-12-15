@@ -1,11 +1,18 @@
 import { useRef, useCallback, useImperativeHandle, useEffect, type Ref } from "react";
+import {
+  initialMediaRecovery,
+  nextMediaRecovery,
+  type MediaRecovery,
+} from "@swaff-y/thunder-core/headless";
+import { useMediaLease } from "../../hooks/useMediaLease";
+import ErrorState from "./ErrorState";
 
 export interface VideoPlayerHandle {
   stop: () => void;
 }
 
 interface VideoPlayerProps {
-  src: string;
+  recordId: string;
   title?: string;
   className?: string;
   onFirstPlay?: () => void;
@@ -20,20 +27,21 @@ interface VideoPlayerProps {
   ref?: Ref<VideoPlayerHandle>;
 }
 
-// TD-046: if the initial fetch to v1/proxy/:id stalls (Chromium's
+// TD-046: if the initial fetch of the media URL stalls (Chromium's
 // per-host socket pool saturated by concurrent downloads), the
 // `<video>` element never auto-retries even after sockets free up —
 // a manual reload is the only recovery today. Watch the stall/wait
-// events and call `load()` to restart the fetch once the stall
-// outlasts this debounce. Five seconds is long enough to ignore
-// normal buffering pauses on healthy connections.
+// events and refetch the lease once the stall outlasts this debounce,
+// so the reload goes through the same swap that keeps the position.
+// Five seconds is long enough to ignore normal buffering pauses on
+// healthy connections.
 const STALL_TIMEOUT_MS = 5000;
 // Bound retries so a genuinely broken source (404, auth expired)
 // doesn't loop forever. The user can still manually reload past this.
 const STALL_MAX_RETRIES = 5;
 
 export default function VideoPlayer({
-  src,
+  recordId,
   title,
   className = "",
   onFirstPlay,
@@ -43,6 +51,15 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
   const firedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const { data: lease, isError, isEnabled, refetch } = useMediaLease(recordId);
+  const url = lease?.url;
+
+  const recoveryRef = useRef<MediaRecovery>(initialMediaRecovery);
+  const loadedRecordRef = useRef<string | null>(null);
+  // Where the next load resumes, kept until its metadata arrives.
+  const pendingRef = useRef<{ time: number; paused: boolean } | null>(null);
+  // The player's position when its last load finished.
+  const loadedAtRef = useRef(0);
 
   const handlePlay = useCallback(() => {
     if (!firedRef.current && onFirstPlay) {
@@ -67,6 +84,29 @@ export default function VideoPlayer({
     return () => video.removeEventListener("volumechange", assertMuted);
   }, [muted]);
 
+  // `src` is set here and not in JSX: React would write the attribute during
+  // commit, and the load algorithm then pauses the element and resets its
+  // position before this code could read them.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !url) return;
+
+    const newRecord = loadedRecordRef.current !== recordId;
+    loadedRecordRef.current = recordId;
+    if (newRecord) {
+      pendingRef.current = null;
+      loadedAtRef.current = 0;
+    } else {
+      pendingRef.current ??= { time: video.currentTime, paused: video.paused };
+    }
+    recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
+      type: "load",
+      newRecord,
+    }).recovery;
+    video.autoplay = !pendingRef.current?.paused;
+    video.src = url;
+  }, [url, recordId]);
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -86,10 +126,7 @@ export default function VideoPlayer({
       stallTimer = setTimeout(() => {
         stallTimer = null;
         retries++;
-        // load() reinitializes the media element's resource selection
-        // and restarts the fetch — same effect as the user pressing
-        // reload. Leaving src unchanged keeps the visible frame.
-        video.load();
+        void refetch();
       }, STALL_TIMEOUT_MS);
     };
 
@@ -110,7 +147,42 @@ export default function VideoPlayer({
       video.removeEventListener("playing", handleResume);
       video.removeEventListener("loadeddata", handleResume);
     };
-  }, [src]);
+  }, [refetch]);
+
+  function handleLoadedMetadata(): void {
+    const video = videoRef.current;
+    if (!video) return;
+    const resume = pendingRef.current;
+    pendingRef.current = null;
+    if (resume) {
+      video.currentTime = resume.time;
+      if (resume.paused) video.pause();
+    }
+    video.autoplay = true;
+    loadedAtRef.current = video.currentTime;
+  }
+
+  function handleCanPlay(): void {
+    recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
+      type: "readyToPlay",
+    }).recovery;
+  }
+
+  function handleError(): void {
+    const video = videoRef.current;
+    if (!video || !isEnabled) return;
+    const { recovery, reResolve } = nextMediaRecovery(recoveryRef.current, {
+      type: "fault",
+      currentTime: video.currentTime,
+      resumeAt: pendingRef.current?.time ?? loadedAtRef.current,
+    });
+    recoveryRef.current = recovery;
+    if (reResolve) void refetch();
+  }
+
+  function handleRetry(): void {
+    void refetch();
+  }
 
   useImperativeHandle(ref, () => ({
     stop() {
@@ -118,7 +190,7 @@ export default function VideoPlayer({
       if (!video) return;
       video.pause();
       // Clearing src + load() tears the media element down so Chromium
-      // closes the in-flight range request to v1/proxy/:id. Pause alone
+      // closes the in-flight range request to the media URL. Pause alone
       // leaves the connection open.
       video.removeAttribute("src");
       video.load();
@@ -135,14 +207,21 @@ export default function VideoPlayer({
       <video
         ref={videoRef}
         className="video-element"
-        src={src}
         muted={muted}
         controls={controls}
         autoPlay
         loop
         playsInline
         onPlay={handlePlay}
+        onLoadedMetadata={handleLoadedMetadata}
+        onCanPlay={handleCanPlay}
+        onError={handleError}
       />
+      {isError && !lease && (
+        <div className="video-error-overlay">
+          <ErrorState message="This video could not be loaded." onRetry={handleRetry} />
+        </div>
+      )}
 
       <style>{`
         .video-player-wrapper {
@@ -167,6 +246,15 @@ export default function VideoPlayer({
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .video-error-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: 2;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          background: #000;
         }
         .video-element {
           width: 100%;

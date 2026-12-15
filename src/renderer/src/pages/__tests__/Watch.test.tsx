@@ -11,10 +11,21 @@ const fetchRecord = vi.fn();
 vi.mock("../../api/halo", () => ({
   fetchRecord: (...args: unknown[]) => fetchRecord(...args),
   fetchCategoryItems: vi.fn(async () => ({ data: [], meta: {} })),
-  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
 }));
+
+vi.mock("../../hooks/useMediaLease", () => {
+  const refetch = vi.fn();
+  return {
+    useMediaLease: (id: string) => ({
+      data: { url: `https://media.test/${id}`, issuedAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
+      isError: false,
+      isEnabled: true,
+      refetch,
+    }),
+  };
+});
 
 vi.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({ isAuthenticated: true }),

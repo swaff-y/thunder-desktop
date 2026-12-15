@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { del, get, set } from 'idb-keyval'
 
@@ -21,6 +21,12 @@ export const queryClient = new QueryClient({
     }
   }
 })
+
+// A media lease is a presigned URL that must not outlive its own window on
+// disk, and a fresh one is a single request away.
+export function shouldPersistQuery(query: Query): boolean {
+  return query.queryKey[0] !== 'media' && defaultShouldDehydrateQuery(query)
+}
 
 const idbStorage = {
   getItem: async (key: string): Promise<string | null> => (await get<string>(key)) ?? null,

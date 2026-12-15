@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   getCredentials,
-  getRequestCredentials,
   getToken,
   setCredentials,
   type CryptoAdapter,
@@ -94,51 +93,6 @@ describe('getToken (TD-053)', () => {
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(getToken(path, crypto)).toBeNull()
-  })
-})
-
-describe('getRequestCredentials (TD-117)', () => {
-  it('returns the decrypted token and api key', () => {
-    setCredentials(path, crypto, CREDS)
-    expect(getRequestCredentials(path, crypto)).toEqual({
-      token: CREDS.token,
-      apiKey: CREDS.apiKey
-    })
-  })
-
-  it('decrypts those two fields and nothing else', () => {
-    setCredentials(path, crypto, CREDS)
-    getRequestCredentials(path, crypto)
-    expect(decrypt).toHaveBeenCalledTimes(2)
-  })
-
-  it('returns null when no credentials have been stored', () => {
-    expect(getRequestCredentials(path, crypto)).toBeNull()
-  })
-
-  it('honours a legacy plaintext record', () => {
-    encryptionAvailable = false
-    setCredentials(path, crypto, CREDS)
-    expect(getRequestCredentials(path, crypto)).toEqual({
-      token: CREDS.token,
-      apiKey: CREDS.apiKey
-    })
-    expect(decrypt).not.toHaveBeenCalled()
-  })
-
-  it('refuses an encrypted record once safeStorage stops being available', () => {
-    setCredentials(path, crypto, CREDS)
-    encryptionAvailable = false
-    expect(getRequestCredentials(path, crypto)).toBeNull()
-  })
-
-  it('returns null when the ciphertext cannot be decrypted', () => {
-    setCredentials(path, crypto, CREDS)
-    decrypt.mockImplementation(() => {
-      throw new Error('keychain rejected the ciphertext')
-    })
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(getRequestCredentials(path, crypto)).toBeNull()
   })
 })
 

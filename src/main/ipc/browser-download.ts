@@ -65,11 +65,11 @@ const WILL_DOWNLOAD_TIMEOUT_MS = 30_000
 const SAVE_PATH_CACHE_MAX = 256
 
 // TD-046: cap on concurrent in-flight downloads (plain + HLS combined).
-// Chromium's per-host socket pool is 6; downloads, the video proxy, and
-// HLS segment fetches all hit the same API origin. With downloads
-// allowed to saturate the pool, the renderer's `<video>` request for
-// `v1/proxy/:id` stalls (pending) until one finishes. Cap = 2 leaves
-// at least 4 sockets free for the renderer (Watch + MultiWatch cells).
+// Chromium's per-host socket pool is 6; downloads and HLS segment
+// fetches all hit the same API origin. With downloads allowed to
+// saturate the pool, the renderer's own API requests stall (pending)
+// until one finishes. The player streams from S3 and is not held up.
+// Cap = 2 leaves at least 4 sockets free for the renderer.
 const CONCURRENCY_CAP = 2
 
 interface PendingStart {

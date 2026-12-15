@@ -13,10 +13,21 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("../../api/halo", () => ({
-  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
 }));
+
+vi.mock("../../hooks/useMediaLease", () => {
+  const refetch = vi.fn();
+  return {
+    useMediaLease: (id: string) => ({
+      data: { url: `https://media.test/${id}`, issuedAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
+      isError: false,
+      isEnabled: true,
+      refetch,
+    }),
+  };
+});
 
 const ITEMS = ["one", "two", "three"].map(
   (name, index): ContentRecord => ({
@@ -104,7 +115,7 @@ describe("MultiWatch audio focus", () => {
 
 describe("MultiWatch expand", () => {
   // Same elements, not merely equal `src`es: a remount would re-request
-  // /v1/proxy/:id, and re-requesting is what saturates the socket pool.
+  // the media URL, and re-requesting is what saturates the socket pool.
   it("expands and collapses without replacing a single player", async () => {
     const user = userEvent.setup();
     const container = renderGrid();

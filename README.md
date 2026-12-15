@@ -21,7 +21,8 @@ of npm instead. Export a PAT with the `read:packages` scope as
 `package.json`. Mid-edit, when you have just changed a dependency, reach for
 `npm install` instead.
 
-The check is inert until this repo actually depends on an `@swaff-y` package.
+This repo depends on `@swaff-y/thunder-core`, so `npm run setup` stops with
+that explanation whenever `NODE_AUTH_TOKEN` is unset.
 Full setup, including electron-builder's packaging step, is in
 [thunder-core/docs/consuming.md](https://github.com/swaff-y/thunder-core/blob/main/docs/consuming.md).
 

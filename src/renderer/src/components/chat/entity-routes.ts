@@ -5,7 +5,7 @@
  * two types that have no page here must not be linked at all.
  */
 
-import type { EntityRoutes } from "@swaff-y/thunder-chat-core";
+import type { EntityRoutes } from "@swaff-y/thunder-core";
 import { CATEGORIES, type CategoryConfig } from "../../types";
 
 
@@ -28,10 +28,10 @@ export function catalogueRoute(entityType: string | undefined, id: string): stri
 
 // `imageTargetFor` moved to the package with the adapters: it names halo
 // types and ids, not this app's routes, so it is not per-client.
-export { imageTargetFor, type ImageTarget } from "@swaff-y/thunder-chat-core";
+export { imageTargetFor, type ImageTarget } from "@swaff-y/thunder-core";
 
 /**
- * TCC-002: the adapters moved to `@swaff-y/thunder-chat-core`, which cannot
+ * TCC-002: the adapters moved to `@swaff-y/thunder-core`, which cannot
  * know this app's routes — React Native has no URLs at all. It asks for them
  * through this port instead, and "no matching route means no CTA" stays a
  * decision this app makes.

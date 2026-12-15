@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "react-bootstrap";
-import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-chat-core";
-import { formatUsageSummary, useChat, type ChatTurn } from "@swaff-y/thunder-chat-core";
+import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-core";
+import { formatUsageSummary, useChat, type ChatTurn } from "@swaff-y/thunder-core";
 import ActionCardChart from "./ActionCardChart";
 import ActionOverlay from "./ActionOverlay";
 import ActionCardList from "./ActionCardList";
@@ -12,7 +12,7 @@ import ActionCardWebImages from "./ActionCardWebImages";
 import ActionRowImage from "./ActionRowImage";
 import ChatError from "./ChatError";
 import ChatMarkdown from "./ChatMarkdown";
-import type { ListRow } from "@swaff-y/thunder-chat-core";
+import type { ListRow } from "@swaff-y/thunder-core";
 
 const RUNNING_QUERY = "Running catalogue query…";
 const THINKING = "Thinking…";

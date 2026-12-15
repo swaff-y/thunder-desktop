@@ -9,7 +9,7 @@ const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf-8')) as {
 
 export default defineConfig({
   main: {
-    // TCC-005: main imports `@swaff-y/thunder-chat-core/headless`, which
+    // TCC-005: main imports `@swaff-y/thunder-core/headless`, which
     // carries no React, so the package can stay externalised the way every
     // other dependency does. The previous workaround bundled it into main to
     // tree-shake React out — that worked, but it relied on this config

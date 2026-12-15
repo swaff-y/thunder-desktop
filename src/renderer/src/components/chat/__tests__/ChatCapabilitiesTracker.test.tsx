@@ -8,7 +8,7 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { ChatProvider, useChat, type Capabilities } from "@swaff-y/thunder-chat-core";
+import { ChatProvider, useChat, type Capabilities } from "@swaff-y/thunder-core";
 import ChatCapabilitiesTracker from "../ChatCapabilitiesTracker";
 
 let isAuthenticated = false;

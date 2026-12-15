@@ -4,8 +4,8 @@ import type {
   ChatStatus,
   ConversationRef,
   TurnUsage,
-} from "@swaff-y/thunder-chat-core";
-import type { ChatSend } from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
+import type { ChatSend } from "@swaff-y/thunder-core";
 
 interface ChatBridge {
   send: ChatSend;

@@ -19,7 +19,7 @@ import {
   type ChatAskResult,
   type ChatSend,
   type ViewContext
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import {
   createViewSource,
   useViewTracking,

@@ -4,7 +4,7 @@ import type {
   ChatAskResult,
   QueueItem,
   UploadTarget,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 
 export const NO_ACTION: ChatAction = {
   kind: "none",

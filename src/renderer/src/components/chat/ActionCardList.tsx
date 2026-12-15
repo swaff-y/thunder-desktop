@@ -1,7 +1,7 @@
 import { APP_ROUTES } from "./entity-routes";
 import { Link } from "react-router-dom";
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
-import { toListCard, type ListRow } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
+import { toListCard, type ListRow } from "@swaff-y/thunder-core";
 
 /**
  * TD-057: the design's list card, drawn beneath the answer it belongs to.

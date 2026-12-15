@@ -23,7 +23,7 @@ of npm instead. Export a PAT with the `read:packages` scope as
 
 The check is inert until this repo actually depends on an `@swaff-y` package.
 Full setup, including electron-builder's packaging step, is in
-[thunder-chat-core/docs/consuming.md](https://github.com/swaff-y/thunder-chat-core/blob/main/docs/consuming.md).
+[thunder-core/docs/consuming.md](https://github.com/swaff-y/thunder-core/blob/main/docs/consuming.md).
 
 ## Quick links
 

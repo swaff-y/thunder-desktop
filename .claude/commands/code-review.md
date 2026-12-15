@@ -23,7 +23,7 @@ Ticket: `$1`
    - `web-security`
    then checks this repo's own hazards. A review that only covers general code quality has not reviewed this repo:
    - The IPC boundary: tokens and the keychain live in main; the renderer reaches them only through `window.api` from preload. An Electron API in the renderer is a finding.
-   - AI chat lives in `@swaff-y/thunder-chat-core` and thunder-context, not here. Chat logic reappearing in this repo is a regression of the TC migration.
+   - AI chat lives in `@swaff-y/thunder-core` and thunder-context, not here. Chat logic reappearing in this repo is a regression of the TC migration.
    - Patterns: the mock-mode fixtures under `src/renderer/src/mocks/`, the existing TanStack Query hooks, the existing form and modal components.
    It writes the review to the review path in the format below and returns only the path and a one-paragraph summary.
 6. Merge the thermos findings into the file's Key findings, then report the path and the summary. When `/implement` calls this command, the fix-up pass that follows is its step, not this one's.

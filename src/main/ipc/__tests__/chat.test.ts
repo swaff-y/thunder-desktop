@@ -16,7 +16,7 @@ import type {
   StartTurnOptions,
   TurnUsage,
   UploadMint
-} from '@swaff-y/thunder-chat-core/headless'
+} from '@swaff-y/thunder-core/headless'
 
 const ipcHandlers = new Map<
   string,
@@ -58,8 +58,8 @@ const capabilities = vi.fn<() => Promise<Capabilities | null>>(async () => CAPAB
 const MINTED: UploadMint = { ok: true, uploadUrl: 'https://s3.example/put' }
 const mintUpload = vi.fn<(turnId: string) => Promise<UploadMint>>(async () => MINTED)
 
-vi.mock('@swaff-y/thunder-chat-core/headless', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@swaff-y/thunder-chat-core/headless')>()
+vi.mock('@swaff-y/thunder-core/headless', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@swaff-y/thunder-core/headless')>()
   return { ...actual, createContextClient: () => ({
       // TD-114: main asks through `startTurn` to hear the turn id; the tests
       // keep their `ask` seam and see the settled result.

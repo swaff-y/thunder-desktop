@@ -107,7 +107,7 @@ function fix() {
     '',
     'Verify it before blaming the package:',
     '',
-    '  npm view @swaff-y/thunder-chat-core version',
+    '  npm view @swaff-y/thunder-core version',
     '',
     'A version number means the token works. A 404 means it does not.'
   ]
@@ -129,7 +129,7 @@ console.error(
     '',
     ...fix(),
     '',
-    'See thunder-chat-core/docs/consuming.md for the four places this token is',
+    'See thunder-core/docs/consuming.md for the four places this token is',
     'needed — developer machines, CI, EAS Build and electron-builder.',
     ''
   ].join('\n')

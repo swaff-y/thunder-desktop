@@ -14,7 +14,7 @@
 
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import type { ViewContext, ViewSource } from "@swaff-y/thunder-chat-core";
+import type { ViewContext, ViewSource } from "@swaff-y/thunder-core";
 import { getCategoryConfig } from "../../types";
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
 import ActionCardList from "../ActionCardList";
 import { listAction } from "./fixtures";
 

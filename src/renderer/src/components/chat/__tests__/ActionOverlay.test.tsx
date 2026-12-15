@@ -10,7 +10,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
 import ActionOverlay from "../ActionOverlay";
 import type { ActionImages } from "../useActionImages";
 import { listAction, queueAction, singleAction } from "./fixtures";

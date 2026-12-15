@@ -15,7 +15,7 @@ vi.mock("../useTabHistory", () => ({
   useTabHistory: () => ({ clearHistory: vi.fn() }),
 }));
 
-vi.mock("@swaff-y/thunder-chat-core", () => ({
+vi.mock("@swaff-y/thunder-core", () => ({
   useChatActions: () => ({ clear: vi.fn() }),
 }));
 

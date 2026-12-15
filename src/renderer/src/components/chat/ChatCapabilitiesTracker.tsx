@@ -12,7 +12,7 @@
  */
 
 import { useEffect } from "react";
-import { useChat } from "@swaff-y/thunder-chat-core";
+import { useChat } from "@swaff-y/thunder-core";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function ChatCapabilitiesTracker(): null {

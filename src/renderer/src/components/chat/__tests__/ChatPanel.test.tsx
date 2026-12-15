@@ -10,7 +10,7 @@ import {
   type Greeting,
   type ModelInfo,
   type TurnUsage,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import ChatPanel from "../ChatPanel";
 import { BrowserNavProvider } from "../../../browser/BrowserNavContext";
 import {

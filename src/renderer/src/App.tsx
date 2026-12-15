@@ -7,7 +7,7 @@ import { QueryProvider } from './components/QueryProvider'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import { CartProvider } from './hooks/useCart'
 import { TabHistoryProvider } from './hooks/useTabHistory'
-import { ChatProvider } from '@swaff-y/thunder-chat-core'
+import { ChatProvider } from '@swaff-y/thunder-core'
 import { useChatBridge } from './hooks/useChatBridge'
 import {
   createViewSource,

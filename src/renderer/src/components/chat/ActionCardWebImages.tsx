@@ -3,7 +3,7 @@ import {
   toWebImagesCard,
   type ChatAction,
   type WebImageCandidate,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 
 /** TC-031 returns five; the grid is laid out for that and no more. */
 const MAX_TILES = 5;

@@ -1,4 +1,4 @@
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
 
 /**
  * TD-059: the design's chart card — a horizontal bar per row, drawn from

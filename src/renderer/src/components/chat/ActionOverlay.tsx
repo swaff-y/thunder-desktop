@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { ChatAction, ListCard, ListRow, SingleCard } from "@swaff-y/thunder-chat-core";
-import { toListCard, toSingleCard } from "@swaff-y/thunder-chat-core";
+import type { ChatAction, ListCard, ListRow, SingleCard } from "@swaff-y/thunder-core";
+import { toListCard, toSingleCard } from "@swaff-y/thunder-core";
 import ImageCarousel from "../shared/ImageCarousel";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";

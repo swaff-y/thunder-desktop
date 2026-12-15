@@ -13,7 +13,7 @@ import {
   type UploadPorts,
   type UploadState,
   type UploadTarget,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import { fetchEntity, putUpload } from "../../api/halo";
 import { useActionImages } from "./useActionImages";
 

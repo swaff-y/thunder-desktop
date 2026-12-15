@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import type { ChatStatus, ConversationRef, TurnUsage } from "@swaff-y/thunder-chat-core";
+import type { ChatStatus, ConversationRef, TurnUsage } from "@swaff-y/thunder-core";
 import { useChatBridge } from "../useChatBridge";
 
 const USAGE: TurnUsage = {

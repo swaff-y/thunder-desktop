@@ -3,7 +3,7 @@
  */
 
 import type { QueryKey } from "@tanstack/react-query";
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
 
 /**
  * The halo-mcp tools that change something. This is halo-mcp's vocabulary

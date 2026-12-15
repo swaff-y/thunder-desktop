@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { ChatProvider, type ChatSend } from "@swaff-y/thunder-chat-core";
+import { ChatProvider, type ChatSend } from "@swaff-y/thunder-core";
 import ChatDrawer from "../ChatDrawer";
 import { answer, listAction } from "./fixtures";
 

@@ -11,7 +11,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useChat } from "@swaff-y/thunder-chat-core";
+import { useChat } from "@swaff-y/thunder-core";
 import { invalidationsFor } from "./chat-cache";
 
 export default function ChatWriteTracker(): null {

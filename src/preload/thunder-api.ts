@@ -13,7 +13,7 @@ import type {
   TurnUsage,
   UploadMint,
   ViewContext
-} from '@swaff-y/thunder-chat-core/headless'
+} from '@swaff-y/thunder-core/headless'
 import type { ThunderSettings } from '../shared/settings'
 
 export { THUNDER_BROWSER_PARTITION }

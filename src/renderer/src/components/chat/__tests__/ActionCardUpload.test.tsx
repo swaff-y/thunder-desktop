@@ -7,7 +7,7 @@ import {
   PROCESSING_TIMEOUT_MS,
   type ChatAction,
   type UploadTarget,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import ActionCardUpload from "../ActionCardUpload";
 import { uploadAction } from "./fixtures";
 

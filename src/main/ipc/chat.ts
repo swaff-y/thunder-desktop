@@ -13,7 +13,7 @@
 
 import { ipcMain } from 'electron'
 import { THUNDER_IPC_CHANNELS } from '../../preload/thunder-api'
-import { MAX_TURN_TEXT_LENGTH } from '@swaff-y/thunder-chat-core/headless'
+import { MAX_TURN_TEXT_LENGTH } from '@swaff-y/thunder-core/headless'
 import type {
   Capabilities,
   ChatAskResult,
@@ -23,8 +23,8 @@ import type {
   TurnUsage,
   UploadMint,
   ViewContext
-} from '@swaff-y/thunder-chat-core/headless'
-import { createContextClient } from '@swaff-y/thunder-chat-core/headless'
+} from '@swaff-y/thunder-core/headless'
+import { createContextClient } from '@swaff-y/thunder-core/headless'
 import { resolveAuthToken } from './auth'
 import { resolveChatSettings, resolveContextUrl } from './settings'
 import { sendToFocused } from './window-send'

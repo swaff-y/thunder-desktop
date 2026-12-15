@@ -1,8 +1,8 @@
 import { APP_ROUTES } from "./entity-routes";
 import { Link } from "react-router-dom";
-import type { ChatAction } from "@swaff-y/thunder-chat-core";
+import type { ChatAction } from "@swaff-y/thunder-core";
 import ImageCarousel, { type CarouselImage } from "../shared/ImageCarousel";
-import { toSingleCard } from "@swaff-y/thunder-chat-core";
+import { toSingleCard } from "@swaff-y/thunder-core";
 import { ChipSection } from "./record-parts";
 import { useCopyId } from "../../hooks/useCopyId";
 import { useActionImages } from "./useActionImages";

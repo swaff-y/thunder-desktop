@@ -22,7 +22,7 @@ import type { ThunderBiometricUnlockResult } from "../../../preload/thunder-api"
 import { queryClient } from "../api/cache";
 import { RANDOM_RECORDS_KEY } from "./useRecords";
 import { useTabHistory } from "./useTabHistory";
-import { useChatActions } from "@swaff-y/thunder-chat-core";
+import { useChatActions } from "@swaff-y/thunder-core";
 import React from "react";
 
 interface JwtPayload {

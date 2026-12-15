@@ -9,7 +9,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ChatAction, ChatTurn } from "@swaff-y/thunder-chat-core";
+import type { ChatAction, ChatTurn } from "@swaff-y/thunder-core";
 import { invalidationsFor, WRITE_TOOLS } from "../chat-cache";
 import ChatWriteTracker from "../ChatWriteTracker";
 
@@ -19,7 +19,7 @@ let redraw: (() => void) | undefined;
 // `useChat` hands out a fresh `turns` array on every store update; `redraw`
 // stands in for the store pushing one, so the tracker sees the same
 // empty-then-hydrated timing `ChatProvider` really has.
-vi.mock("@swaff-y/thunder-chat-core", async () => {
+vi.mock("@swaff-y/thunder-core", async () => {
   const { useReducer } = await import("react");
   return {
     useChat: () => {

@@ -20,7 +20,7 @@ import {
   type ChatSend,
   type ConversationRef,
   type TurnLifecycle
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import { answer } from "./fixtures";
 
 const MINTED: ConversationRef = { id: "conv-1", baseUrl: "https://context.example" };

@@ -1,6 +1,6 @@
 import { reauthenticate } from "../../api/auth";
 import { OPEN_SETTINGS_EVENT } from "../desktop/SettingsModal";
-import type { ChatError as ChatErrorKind } from "@swaff-y/thunder-chat-core";
+import type { ChatError as ChatErrorKind } from "@swaff-y/thunder-core";
 
 interface ChatErrorProps {
   error: ChatErrorKind;

@@ -6,7 +6,7 @@ import {
   type ChatAction,
   type QueueCard,
   type QueueItem,
-} from "@swaff-y/thunder-chat-core";
+} from "@swaff-y/thunder-core";
 import { fetchRecord } from "../../api/halo";
 import { useCart } from "../../hooks/useCart";
 import { useRecord } from "../../hooks/useRecord";

@@ -8,7 +8,7 @@
  */
 
 import { Link } from "react-router-dom";
-import type { Chip } from "@swaff-y/thunder-chat-core";
+import type { Chip } from "@swaff-y/thunder-core";
 
 function ChipTile({ chip }: { chip: Chip }) {
   return (

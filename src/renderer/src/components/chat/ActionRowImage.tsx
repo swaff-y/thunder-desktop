@@ -1,4 +1,4 @@
-import type { ListRow } from "@swaff-y/thunder-chat-core";
+import type { ListRow } from "@swaff-y/thunder-core";
 import { useActionImages } from "./useActionImages";
 
 /**

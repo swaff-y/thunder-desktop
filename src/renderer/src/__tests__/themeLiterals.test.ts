@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 // TD-112: a colour from Original's palette written straight into a component
-// stays dark under Light. The palettes live in variables.css; everything else
-// reads them through var(--color-*). `THEME_BACKGROUND` (shared/settings.ts)
-// repeats the three `--color-bg` values for the window, but that file sits
-// outside this glob.
+// stays dark under Light. The palettes live in thunder-core's tokens;
+// everything else reads them through var(--color-*).
 const ORIGINAL_LITERAL =
   /#(0f172a|1a1a2e|161b22|1e293b|334155|94a3b8|64748b|0ea5e9|38bdf8|0369a1)\b|rgba\((14, 165, 233|15, 23, 42|148, 163, 184),/i
 
 const SOURCES = import.meta.glob<string>(
-  ['../**/*.{ts,tsx,css}', '!../**/__tests__/**', '!../theme/variables.css'],
+  ['../**/*.{ts,tsx,css}', '!../**/__tests__/**'],
   { query: '?raw', import: 'default', eager: true }
 )
 

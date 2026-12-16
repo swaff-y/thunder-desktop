@@ -1,3 +1,5 @@
+import { thunderTokens } from '@swaff-y/thunder-core/headless'
+
 /**
  * TD-018: shared settings contract used by all three boundaries
  * (main, preload, renderer). Lives here — and not in `thunder-api.ts`
@@ -145,13 +147,13 @@ export function resolveTheme(preference: ThemePreference, systemIsDark: boolean)
 
 /**
  * TD-112: each palette's `--color-bg`, for the window's `backgroundColor`
- * before the renderer's CSS has painted. Must match `variables.css`, and
- * web-thunder's `THEME_COLOR`.
+ * before the renderer's CSS has painted. thunder-core generates `--color-bg`
+ * from `gradientStart`; `background` is `--color-bg-alt`.
  */
 export const THEME_BACKGROUND: Record<Theme, string> = {
-  original: '#0f172a',
-  light: '#fafafa',
-  dark: '#1e1e1e'
+  original: thunderTokens.palettes.original.gradientStart,
+  light: thunderTokens.palettes.light.gradientStart,
+  dark: thunderTokens.palettes.dark.gradientStart
 }
 
 /**

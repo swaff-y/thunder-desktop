@@ -78,7 +78,7 @@ export default function ComponentGallery(): React.JSX.Element {
       </Section>
 
       <Section title="VideoPlayer">
-        <VideoPlayer src="https://placehold.co/sample.mp4" title="Sample" />
+        <VideoPlayer recordId={sampleRecord.id} title="Sample" />
       </Section>
 
       <Section title="ContentTable">

@@ -17,6 +17,7 @@ import type {
   TimelineData,
   CtrData,
 } from "../types";
+import type { MediaUrlResponse } from "@swaff-y/thunder-core/headless";
 import { API_URL } from "../config/env";
 import { HALO_APP } from "../../../shared/halo-app";
 
@@ -205,9 +206,9 @@ export function putUpload(
     .then(() => undefined);
 }
 
-// Video proxy URL builder
-export function getProxyUrl(recordId: string): string {
-  return `${API_URL}v1/proxy/${recordId}`;
+export async function fetchMediaUrl(recordId: string): Promise<MediaUrlResponse> {
+  const r = await client.get(`v1/media/${recordId}`);
+  return { data: r.data.data, date: r.headers.date ?? null };
 }
 
 // Auth

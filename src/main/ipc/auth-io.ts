@@ -58,9 +58,6 @@ export interface MigratableCredentials extends StoredCredentials {
   password?: string
 }
 
-/** The two values a signed request needs. */
-export type RequestCredentials = Pick<StoredCredentials, 'token' | 'apiKey'>
-
 export interface CryptoAdapter {
   encrypt: (plaintext: string) => Buffer
   decrypt: (ciphertext: Buffer) => string
@@ -129,29 +126,6 @@ export function getToken(path: string, crypto: CryptoAdapter): string | null {
   if (!entry.encrypted) return entry.token
   try {
     return crypto.decrypt(Buffer.from(entry.token, 'base64'))
-  } catch (error) {
-    console.error('[auth-io] failed to decrypt credentials:', errorMessage(error))
-    return null
-  }
-}
-
-/**
- * TD-117: the access token and api key, for the proxy header hook's
- * per-request read. Like {@link getToken}, it leaves the email and refresh
- * token sealed; {@link getCredentials} would decrypt both for nothing.
- */
-export function getRequestCredentials(
-  path: string,
-  crypto: CryptoAdapter
-): RequestCredentials | null {
-  const entry = readUsableFile(path, crypto)
-  if (entry === null) return null
-  if (!entry.encrypted) return { token: entry.token, apiKey: entry.apiKey }
-  try {
-    return {
-      token: crypto.decrypt(Buffer.from(entry.token, 'base64')),
-      apiKey: crypto.decrypt(Buffer.from(entry.apiKey, 'base64'))
-    }
   } catch (error) {
     console.error('[auth-io] failed to decrypt credentials:', errorMessage(error))
     return null

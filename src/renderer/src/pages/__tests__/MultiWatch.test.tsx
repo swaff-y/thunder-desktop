@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ContentRecord } from "../../types";
 import MultiWatch from "../MultiWatch";
 
@@ -13,9 +14,16 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("../../api/halo", () => ({
-  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
+  fetchMediaUrl: vi.fn(async (id: string) => ({
+    data: { url: `https://media.test/${id}`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() },
+    date: null,
+  })),
+}));
+
+vi.mock("../../hooks/useAuth", () => ({
+  useAuth: () => ({ isAuthenticated: true }),
 }));
 
 const ITEMS = ["one", "two", "three"].map(
@@ -33,10 +41,13 @@ vi.mock("../../hooks/useCart", () => ({
 }));
 
 function renderGrid(): HTMLElement {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
-    <MemoryRouter>
-      <MultiWatch />
-    </MemoryRouter>
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <MultiWatch />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
   return container;
 }
@@ -103,8 +114,8 @@ describe("MultiWatch audio focus", () => {
 });
 
 describe("MultiWatch expand", () => {
-  // Same elements, not merely equal `src`es: a remount would re-request
-  // /v1/proxy/:id, and re-requesting is what saturates the socket pool.
+  // Same elements, not merely equal `src`es: a remount would fetch a new
+  // lease and restart the stream from the beginning.
   it("expands and collapses without replacing a single player", async () => {
     const user = userEvent.setup();
     const container = renderGrid();
@@ -162,7 +173,8 @@ describe("MultiWatch expand", () => {
   it("collapses on Escape without navigating, and keeps the same sources", async () => {
     const user = userEvent.setup();
     const container = renderGrid();
-    const before = videos(container).map((video) => video.src);
+    const before = ITEMS.map((item) => `https://media.test/${item.id}`);
+    await waitFor(() => expect(videos(container).map((video) => video.src)).toEqual(before));
 
     await user.click(screen.getByRole("button", { name: "Expand two" }));
     await user.keyboard("{Escape}");

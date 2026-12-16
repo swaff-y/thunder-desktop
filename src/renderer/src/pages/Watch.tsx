@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoHeartOutline, IoHeart, IoRefreshOutline } from "react-icons/io5";
 import { useRecord } from "../hooks/useRecord";
 import { useTabHistory } from "../hooks/useTabHistory";
-import { getProxyUrl, watchRecord, likeRecord } from "../api/halo";
+import { watchRecord, likeRecord } from "../api/halo";
 import VideoPlayer, { type VideoPlayerHandle } from "../components/shared/VideoPlayer";
 import ContentTable from "../components/shared/ContentTable";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
@@ -48,8 +48,6 @@ export default function Watch({ id, onBack }: WatchProps) {
       </div>
     );
 
-  const proxyUrl = getProxyUrl(id);
-
   const handleReload = () => {
     refetch();
   };
@@ -66,7 +64,7 @@ export default function Watch({ id, onBack }: WatchProps) {
       <div className="watch-player-container">
         <VideoPlayer
           ref={playerRef}
-          src={proxyUrl}
+          recordId={id}
           title={record.name}
           className="watch-player-desktop"
           onFirstPlay={handleFirstPlay}

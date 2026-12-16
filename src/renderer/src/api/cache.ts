@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { del, get, set } from 'idb-keyval'
 
@@ -21,6 +21,12 @@ export const queryClient = new QueryClient({
     }
   }
 })
+
+// A query opts out with `meta: { persist: false }`, as a media lease does: a
+// presigned URL must not outlive its own window on disk.
+export function shouldPersistQuery(query: Query): boolean {
+  return query.meta?.persist !== false && defaultShouldDehydrateQuery(query)
+}
 
 const idbStorage = {
   getItem: async (key: string): Promise<string | null> => (await get<string>(key)) ?? null,

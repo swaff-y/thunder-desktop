@@ -11,9 +11,12 @@ const fetchRecord = vi.fn();
 vi.mock("../../api/halo", () => ({
   fetchRecord: (...args: unknown[]) => fetchRecord(...args),
   fetchCategoryItems: vi.fn(async () => ({ data: [], meta: {} })),
-  getProxyUrl: (id: string) => `https://halo.test/v1/proxy/${id}`,
   watchRecord: vi.fn(async () => {}),
   likeRecord: vi.fn(async () => {}),
+  fetchMediaUrl: vi.fn(async (id: string) => ({
+    data: { url: `https://media.test/${id}`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() },
+    date: null,
+  })),
 }));
 
 vi.mock("../../hooks/useAuth", () => ({
@@ -77,7 +80,8 @@ describe("Watch reload button", () => {
 
     await screen.findByRole("heading", { level: 2, name: "Old name" });
     const video = container.querySelector("video");
-    const src = video?.getAttribute("src");
+    const src = "https://media.test/rec-1";
+    await waitFor(() => expect(video?.getAttribute("src")).toBe(src));
 
     await userEvent.click(reloadButton());
     await screen.findByRole("heading", { level: 2, name: "New name" });

@@ -10,7 +10,7 @@ import {
   IoVolumeMute,
 } from "react-icons/io5";
 import { useCart } from "../hooks/useCart";
-import { getProxyUrl, watchRecord, likeRecord } from "../api/halo";
+import { watchRecord, likeRecord } from "../api/halo";
 import VideoPlayer from "../components/shared/VideoPlayer";
 import { isMuted, resolveActiveId } from "./multiwatch-audio";
 
@@ -104,7 +104,7 @@ export default function MultiWatch() {
               onDoubleClick={() => handleExpand(item.id)}
             >
               <VideoPlayer
-                src={getProxyUrl(item.id)}
+                recordId={item.id}
                 className="multi-watch-player"
                 muted={isMuted(item.id, activeId)}
                 controls={isExpanded}
@@ -225,7 +225,7 @@ export default function MultiWatch() {
         }
 
         /* Promoted in place: the same element, so the same stream keeps
-           playing and nothing re-requests /v1/proxy/:id. */
+           playing and nothing re-requests the media URL. */
         .multi-watch-cell--expanded {
           position: fixed;
           inset: 0;

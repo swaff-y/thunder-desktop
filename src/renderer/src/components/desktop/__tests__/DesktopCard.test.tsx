@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,18 +27,20 @@ const record: ContentRecord = {
 
 function renderCard(card: ContentRecord = record) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = (shown: ContentRecord) => (
     <QueryClientProvider client={client}>
       <CartProvider>
         <MemoryRouter initialEntries={["/"]}>
           <Routes>
-            <Route path="/" element={<DesktopCard record={card} />} />
+            <Route path="/" element={<DesktopCard record={shown} />} />
             <Route path="/watch/:id" element={<div>watch page</div>} />
           </Routes>
         </MemoryRouter>
       </CartProvider>
     </QueryClientProvider>
   );
+  const view = render(tree(card));
+  return { ...view, rerenderCard: (next: ContentRecord) => view.rerender(tree(next)) };
 }
 
 beforeEach(() => {
@@ -122,5 +124,53 @@ describe("DesktopCard franchise chip", () => {
     expect(screen.getByText("Night Shift")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^Franchise:/ })).not.toBeInTheDocument();
     expect(fetchEntity).not.toHaveBeenCalledWith("franchise", expect.anything());
+  });
+});
+
+describe("DesktopCard images", () => {
+  const cardImages = () => screen.queryAllByRole("img", { name: record.name });
+
+  it("requests no image for a slot that is still processing", () => {
+    renderCard({
+      ...record,
+      images: [{ url: null, imageKey: "r-1_0", status: "processing" }],
+    });
+
+    expect(cardImages()).toHaveLength(0);
+    expect(screen.getByText("No Image")).toBeInTheDocument();
+  });
+
+  it("shows only the slots that have a url", () => {
+    renderCard({
+      ...record,
+      images: [
+        { url: null, imageKey: "r-1_0", status: "awaiting" },
+        { url: "https://halo.test/r-1_1.jpg", imageKey: "r-1_1", status: "processed" },
+      ],
+    });
+
+    expect(cardImages().map((img) => img.getAttribute("src"))).toEqual(["https://halo.test/r-1_1.jpg"]);
+  });
+
+  it("keeps an image showing when a refetch leaves fewer slots with a url", () => {
+    vi.useFakeTimers();
+    try {
+      const processed = (n: number) => ({
+        url: `https://halo.test/r-1_${n}.jpg`,
+        imageKey: `r-1_${n}`,
+        status: "processed" as const,
+      });
+      const { rerenderCard } = renderCard({ ...record, images: [processed(0), processed(1)] });
+      act(() => vi.advanceTimersByTime(3000));
+
+      rerenderCard({
+        ...record,
+        images: [{ url: null, imageKey: "r-1_0", status: "processing" }, processed(1)],
+      });
+
+      expect(cardImages().filter((img) => img.classList.contains("active"))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

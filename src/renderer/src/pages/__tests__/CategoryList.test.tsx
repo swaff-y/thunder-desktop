@@ -207,7 +207,7 @@ describe("CategoryList webscenes", () => {
     fetchCategoryItems.mockResolvedValue(
       page([
         webscene([
-          { url: "", status: "awaiting" },
+          { url: null, status: "awaiting" },
           { url: "https://halo.test/chase.jpg", status: "processed" },
         ]),
       ])
@@ -222,9 +222,9 @@ describe("CategoryList webscenes", () => {
     fetchCategoryItems.mockResolvedValue(
       page([
         webscene([
-          { url: "", status: "awaiting" },
-          { url: "", status: "processing" },
-          { url: "", status: "failed" },
+          { url: null, status: "awaiting" },
+          { url: null, status: "processing" },
+          { url: null, status: "failed" },
         ]),
       ])
     );

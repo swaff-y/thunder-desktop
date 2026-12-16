@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button, Spinner } from "react-bootstrap";
 
 interface LoadMoreProps {
@@ -14,24 +15,31 @@ export default function LoadMore({
   hasItems,
 }: LoadMoreProps) {
   // An empty list has not "ended"; the page's empty state speaks for it.
-  const hasEnded = !hasNextPage && hasItems;
+  let body: ReactNode = null;
+  if (isFetchingNextPage) {
+    body = (
+      <div className="text-center py-3" role="status">
+        <Spinner animation="border" size="sm" aria-hidden="true" />
+        <span className="visually-hidden">Loading more</span>
+      </div>
+    );
+  } else if (hasNextPage) {
+    body = (
+      <div className="text-center py-3">
+        <Button variant="primary" onClick={fetchNextPage}>
+          Load More
+        </Button>
+      </div>
+    );
+  } else if (hasItems) {
+    body = <p className="load-more-end">End of results</p>;
+  }
 
   return (
     <>
-      {isFetchingNextPage ? (
-        <div className="text-center py-3">
-          <Spinner animation="border" size="sm" role="status" aria-label="Loading more" />
-        </div>
-      ) : hasNextPage ? (
-        <div className="text-center py-3">
-          <Button variant="primary" onClick={fetchNextPage}>
-            Load More
-          </Button>
-        </div>
-      ) : (
-        hasEnded && <p className="load-more-end">End of results</p>
-      )}
+      {body}
 
+      {/* At the root so every branch is styled (WT-014). */}
       <style>{`
         .load-more-end {
           text-align: center;

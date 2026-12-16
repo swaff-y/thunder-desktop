@@ -17,10 +17,9 @@ function renderLoadMore(props: Partial<React.ComponentProps<typeof LoadMore>> = 
 
 describe("LoadMore", () => {
   it("styles the end caption once the list has ended", () => {
-    const { container } = renderLoadMore();
+    renderLoadMore();
 
-    expect(screen.getByText("End of results")).toHaveClass("load-more-end");
-    expect(container.querySelector("style")?.textContent).toContain(".load-more-end");
+    expect(getComputedStyle(screen.getByText("End of results")).textAlign).toBe("center");
   });
 
   it("shows no end caption under an empty list", () => {
@@ -39,10 +38,16 @@ describe("LoadMore", () => {
     expect(screen.queryByText("End of results")).not.toBeInTheDocument();
   });
 
+  it("offers Load More under an empty list when another page exists", () => {
+    renderLoadMore({ hasItems: false, hasNextPage: true });
+
+    expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
+  });
+
   it("announces the spinner while fetching", () => {
     renderLoadMore({ hasNextPage: true, isFetchingNextPage: true });
 
-    expect(screen.getByRole("status", { name: "Loading more" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading more");
     expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
   });
 });

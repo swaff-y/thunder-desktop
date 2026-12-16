@@ -213,11 +213,21 @@ export default function CategoryList() {
           background: var(--color-surface);
           border-color: var(--color-border);
           color: var(--color-text-muted);
+          font-size: var(--text-body-sm);
+          padding: var(--space-sm) var(--space-md);
+        }
+        .gender-filter .btn:hover {
+          background: var(--color-surface-light);
+          color: var(--color-text);
         }
         .gender-filter .btn-check:checked + .btn {
           background: var(--color-accent);
           border-color: var(--color-accent);
-          color: var(--color-text);
+          color: var(--color-white-text);
+        }
+        .gender-filter .btn-check:focus-visible + .btn {
+          outline: 2px solid var(--color-accent-light);
+          outline-offset: 2px;
         }
         .desktop-list-card {
           cursor: pointer;

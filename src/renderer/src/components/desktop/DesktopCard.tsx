@@ -143,6 +143,7 @@ export default function DesktopCard({ record }: DesktopCardProps) {
           position: absolute;
           top: var(--space-sm);
           right: var(--space-sm);
+          z-index: 2;
         }
         .play-icon {
           font-size: 2rem;

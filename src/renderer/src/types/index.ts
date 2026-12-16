@@ -32,7 +32,7 @@ export interface CategoryItem extends ActorTraits {
 export type ImageSlotStatus = "awaiting" | "processing" | "processed" | "failed";
 
 export interface ImageSlot {
-  url: string;
+  url: string | null;
   imageKey?: string;
   imageVersion?: number | string;
   status?: ImageSlotStatus;
@@ -70,7 +70,7 @@ export function imageSlotsOf(entity: {
   return (
     entity.images ?? [
       {
-        url: entity.url ?? "",
+        url: entity.url ?? null,
         imageKey: entity.imageKey ?? entity.id,
         imageVersion: entity.imageVersion,
         status: entity.status,
@@ -79,9 +79,15 @@ export function imageSlotsOf(entity: {
   );
 }
 
+export type ImageSlotWithUrl = ImageSlot & { url: string };
+
+export function hasUrl(slot: ImageSlot): slot is ImageSlotWithUrl {
+  return slot.url !== null;
+}
+
 /** The url of the first slot Halo has finished processing, if any. */
 export function processedImageUrl(entity: Parameters<typeof imageSlotsOf>[0]): string | undefined {
-  return imageSlotsOf(entity).find((slot) => slot.status === "processed" && slot.url)?.url;
+  return imageSlotsOf(entity).filter(hasUrl).find((slot) => slot.status === "processed")?.url;
 }
 
 export interface RecordRef {

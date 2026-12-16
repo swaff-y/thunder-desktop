@@ -1,5 +1,5 @@
 // Temporary gallery for TD-010 smoke-testing. Delete when no longer needed.
-import type { ContentRecord } from '../../types'
+import { hasUrl, type ContentRecord } from '../../types'
 import CartDropdown from '../../components/shared/CartDropdown'
 import CategoryAutocomplete from '../../components/shared/CategoryAutocomplete'
 import ContentTable from '../../components/shared/ContentTable'
@@ -74,7 +74,7 @@ export default function ComponentGallery(): React.JSX.Element {
       </Section>
 
       <Section title="ImageCarousel">
-        <ImageCarousel images={sampleRecord.images} />
+        <ImageCarousel images={sampleRecord.images.filter(hasUrl)} />
       </Section>
 
       <Section title="VideoPlayer">

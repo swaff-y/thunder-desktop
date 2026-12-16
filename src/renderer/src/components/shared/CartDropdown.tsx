@@ -2,11 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { IoListOutline, IoCloseCircleOutline } from "react-icons/io5";
 import { useCart } from "../../hooks/useCart";
-import type { ImageSlot } from "../../types";
-
-function ThumbImage({ image }: { image: ImageSlot }) {
-  return <img src={image.url} alt="" />;
-}
 
 export default function CartDropdown() {
   const [open, setOpen] = useState(false);
@@ -59,25 +54,28 @@ export default function CartDropdown() {
             <p className="cart-empty">Add records to watch together</p>
           ) : (
             <ul className="cart-list">
-              {items.map((item) => (
-                <li key={item.id} className="cart-item">
-                  <div className="cart-item-thumb">
-                    {item.images?.[0]?.url ? (
-                      <ThumbImage image={item.images[0]} />
-                    ) : (
-                      <div className="cart-item-no-img" />
-                    )}
-                  </div>
-                  <span className="cart-item-name">{item.name}</span>
-                  <button
-                    className="cart-item-remove"
-                    onClick={() => remove(item.id)}
-                    aria-label="Remove"
-                  >
-                    <IoCloseCircleOutline size={18} />
-                  </button>
-                </li>
-              ))}
+              {items.map((item) => {
+                const thumbUrl = item.images?.[0]?.url;
+                return (
+                  <li key={item.id} className="cart-item">
+                    <div className="cart-item-thumb">
+                      {thumbUrl ? (
+                        <img src={thumbUrl} alt="" />
+                      ) : (
+                        <div className="cart-item-no-img" />
+                      )}
+                    </div>
+                    <span className="cart-item-name">{item.name}</span>
+                    <button
+                      className="cart-item-remove"
+                      onClick={() => remove(item.id)}
+                      aria-label="Remove"
+                    >
+                      <IoCloseCircleOutline size={18} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
 

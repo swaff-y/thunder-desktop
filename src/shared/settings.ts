@@ -146,9 +146,9 @@ export function resolveTheme(preference: ThemePreference, systemIsDark: boolean)
 }
 
 /**
- * TD-112: each palette's `--color-bg` from thunder-core, for the window's
- * `backgroundColor` before the renderer's CSS has painted. Must match
- * web-thunder's `THEME_COLOR`.
+ * TD-112: each palette's `--color-bg`, for the window's `backgroundColor`
+ * before the renderer's CSS has painted. thunder-core generates `--color-bg`
+ * from `gradientStart`; `background` is `--color-bg-alt`.
  */
 export const THEME_BACKGROUND: Record<Theme, string> = {
   original: thunderTokens.palettes.original.gradientStart,

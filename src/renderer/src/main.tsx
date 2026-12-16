@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'bootstrap/dist/css/bootstrap.min.css'
-import './theme/variables.css'
+import '@swaff-y/thunder-core/theme.css'
 import './theme/bootstrap-overrides.css'
 import { bootstrapEnv } from './config/env'
 import { bootstrapTheme } from './hooks/useTheme'

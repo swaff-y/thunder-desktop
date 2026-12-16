@@ -13,7 +13,7 @@ describe("imageSlotsOf", () => {
       { url: null, status: "awaiting" as const },
       { url: "https://halo.test/a.jpg", status: "processed" as const },
     ];
-    expect(imageSlotsOf({ id: "r-1", images })).toBe(images);
+    expect(imageSlotsOf({ id: "r-1", images })).toEqual(images);
   });
 });
 

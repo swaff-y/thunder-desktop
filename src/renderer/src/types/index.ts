@@ -20,7 +20,7 @@ export interface CategoryItem extends ActorTraits {
   name: string;
   description: string;
   /** Every category but webscene carries its own avatar in `url` and `status`. */
-  url?: string;
+  url?: string | null;
   imageKey?: string;
   imageVersion?: number | string;
   status?: "processing" | "processed";
@@ -50,7 +50,7 @@ export interface EntityDetail extends ActorTraits {
   id: string;
   name: string;
   status?: ImageSlotStatus;
-  url?: string;
+  url?: string | null;
   imageKey?: string;
   imageVersion?: number | string;
   clicks?: number;
@@ -61,7 +61,7 @@ export interface EntityDetail extends ActorTraits {
 /** An avatar is a one-slot list, so every consumer reads slots. */
 export function imageSlotsOf(entity: {
   id: string;
-  url?: string;
+  url?: string | null;
   imageKey?: string;
   imageVersion?: number | string;
   status?: ImageSlotStatus;
@@ -79,9 +79,7 @@ export function imageSlotsOf(entity: {
   );
 }
 
-export type ImageSlotWithUrl = ImageSlot & { url: string };
-
-export function hasUrl(slot: ImageSlot): slot is ImageSlotWithUrl {
+export function hasUrl(slot: ImageSlot): slot is ImageSlot & { url: string } {
   return slot.url !== null;
 }
 

@@ -5,7 +5,7 @@ import { IoAddCircleOutline, IoRemoveCircleOutline } from "react-icons/io5";
 import { useCart } from "../../hooks/useCart";
 import FranchiseChip from "../shared/FranchiseChip";
 import NationalityFlags from "../shared/NationalityFlags";
-import { hasUrl, type ContentRecord, type ImageSlotWithUrl } from "../../types";
+import { hasUrl, type ContentRecord } from "../../types";
 
 interface DesktopCardProps {
   record: ContentRecord;
@@ -14,15 +14,15 @@ interface DesktopCardProps {
 const CAROUSEL_INTERVAL = 3000;
 
 interface CardImageProps {
-  image: ImageSlotWithUrl;
+  src: string;
   alt: string;
   isActive: boolean;
 }
 
-function CardImage({ image, alt, isActive }: CardImageProps) {
+function CardImage({ src, alt, isActive }: CardImageProps) {
   return (
     <img
-      src={image.url}
+      src={src}
       alt={alt}
       className={`carousel-img ${isActive ? "active" : ""}`}
     />
@@ -55,9 +55,9 @@ export default function DesktopCard({ record }: DesktopCardProps) {
           images.map((img, i) => (
             <CardImage
               key={img.imageKey ?? img.url}
-              image={img}
+              src={img.url}
               alt={record.name}
-              isActive={i === activeIndex}
+              isActive={i === activeIndex % images.length}
             />
           ))
         ) : (

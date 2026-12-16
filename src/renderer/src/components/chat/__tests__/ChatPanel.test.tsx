@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -12,6 +12,7 @@ import {
   type TurnUsage,
 } from "@swaff-y/thunder-core";
 import ChatPanel from "../ChatPanel";
+import { OPEN_SETTINGS_EVENT } from "../../desktop/SettingsModal";
 import { BrowserNavProvider } from "../../../browser/BrowserNavContext";
 import {
   answer,
@@ -147,6 +148,9 @@ describe("ChatPanel", () => {
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
     expect(reauthenticate).toHaveBeenCalledTimes(1);
+    expect(reauthenticate.mock.invocationCallOrder[0]).toBeLessThan(
+      send.mock.invocationCallOrder[1]
+    );
     expect(send.mock.calls[1][0]).toBe("who is popular?");
     // Retried in place — the transcript keeps one entry per question.
     expect(screen.getAllByText("who is popular?")).toHaveLength(1);
@@ -200,6 +204,67 @@ describe("ChatPanel", () => {
 
     expect(await screen.findByRole("heading", { name: "Images from the web" })).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(TOM_HARDY_IMAGES.length);
+  });
+
+  describe("desktop wiring of the shared cards", () => {
+    const openExternal = vi.fn();
+    const openInHaloBrowser = vi.fn();
+    const original = window.thunder;
+
+    beforeEach(() => {
+      openExternal.mockClear();
+      openInHaloBrowser.mockClear();
+      (window as unknown as { thunder: unknown }).thunder = {
+        shell: { openExternal, openInHaloBrowser },
+      };
+    });
+
+    afterEach(() => {
+      (window as unknown as { thunder: unknown }).thunder = original;
+    });
+
+    it("opens a link in an answer through the desktop shell", async () => {
+      const user = userEvent.setup();
+      renderPanel(vi.fn(async () => answer("Read [the docs](https://example.com/docs).")));
+
+      await askQuestion(user, "where are the docs?");
+      await user.click(await screen.findByRole("link", { name: "the docs" }));
+
+      expect(openExternal).toHaveBeenCalledWith("https://example.com/docs");
+    });
+
+    it("offers Open Settings, not Retry, when Claude is not enabled for the region", async () => {
+      const user = userEvent.setup();
+      const opened = vi.fn();
+      window.addEventListener(OPEN_SETTINGS_EVENT, opened);
+      renderPanel(
+        vi.fn<ChatSend>(async () => ({
+          ok: false,
+          error: "bedrock_access_denied",
+          message: "denied",
+        }))
+      );
+
+      await askQuestion(user, "who is popular?");
+
+      expect(await screen.findByText("Claude isn't enabled for this AWS region.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Open Settings" }));
+      window.removeEventListener(OPEN_SETTINGS_EVENT, opened);
+
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens a web image through the Halo browser", async () => {
+      const user = userEvent.setup();
+      renderPanel(vi.fn(async () => answer("Here are five.", webImagesAction("gifs of Tom Hardy"))));
+
+      await askQuestion(user, "find me some gifs of Tom Hardy");
+      const [first] = await screen.findAllByRole("img");
+      await user.click(first);
+
+      expect(openInHaloBrowser).toHaveBeenCalledWith(TOM_HARDY_IMAGES[0].image_url);
+    });
   });
 
   it("takes a record card back to the list it came out of", async () => {

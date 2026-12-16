@@ -186,6 +186,7 @@ export default function CategoryList() {
             hasNextPage={!!hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
             fetchNextPage={fetchNextPage}
+            hasItems={items.length > 0}
           />
         </>
       )}

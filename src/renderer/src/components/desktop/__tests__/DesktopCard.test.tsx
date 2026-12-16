@@ -124,3 +124,28 @@ describe("DesktopCard franchise chip", () => {
     expect(fetchEntity).not.toHaveBeenCalledWith("franchise", expect.anything());
   });
 });
+
+describe("DesktopCard images", () => {
+  it("requests no image for a slot that is still processing", () => {
+    const { container } = renderCard({
+      ...record,
+      images: [{ url: null, imageKey: "r-1_0", status: "processing" }],
+    });
+
+    expect(container.querySelector(".desktop-card-image img.carousel-img")).toBeNull();
+    expect(screen.getByText("No Image")).toBeInTheDocument();
+  });
+
+  it("shows only the slots that have a url", () => {
+    const { container } = renderCard({
+      ...record,
+      images: [
+        { url: null, imageKey: "r-1_0", status: "awaiting" },
+        { url: "https://halo.test/r-1_1.jpg", imageKey: "r-1_1", status: "processed" },
+      ],
+    });
+
+    const shown = container.querySelectorAll(".desktop-card-image img.carousel-img");
+    expect([...shown].map((img) => img.getAttribute("src"))).toEqual(["https://halo.test/r-1_1.jpg"]);
+  });
+});

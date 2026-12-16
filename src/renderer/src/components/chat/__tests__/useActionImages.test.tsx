@@ -32,7 +32,7 @@ describe("useActionImages entity target", () => {
       id: "w-1",
       name: "Harbour Chase",
       images: [
-        { url: "", status: "awaiting" },
+        { url: null, status: "awaiting" },
         { url: "https://halo.test/a.jpg", imageKey: "a", status: "processed" },
       ],
     });

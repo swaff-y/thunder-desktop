@@ -32,7 +32,7 @@ export default function NationalityFlag({
           height: 28px;
           border-radius: 50%;
           background: var(--color-surface);
-          border: 1px solid var(--color-border);
+          border: 1px solid var(--color-text-muted);
           font-size: 18px;
           line-height: 1;
           user-select: none;

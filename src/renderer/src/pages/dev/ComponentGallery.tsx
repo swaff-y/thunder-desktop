@@ -62,7 +62,7 @@ export default function ComponentGallery(): React.JSX.Element {
       </Section>
 
       <Section title="LoadMore">
-        <LoadMore hasNextPage={true} isFetchingNextPage={false} fetchNextPage={() => {}} />
+        <LoadMore hasNextPage={true} isFetchingNextPage={false} fetchNextPage={() => {}} hasItems={true} />
       </Section>
 
       <Section title="CartDropdown">

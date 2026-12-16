@@ -123,6 +123,7 @@ export default function CategoryDetail() {
         hasNextPage={!!hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
         fetchNextPage={fetchNextPage}
+        hasItems={allRecords.length > 0}
       />
       <div ref={sentinelRef} />
 

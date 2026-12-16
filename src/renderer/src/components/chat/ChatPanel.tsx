@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "react-bootstrap";
-import type { ChatAction, ChatError as ChatErrorKind, ChatStatus, Greeting } from "@swaff-y/thunder-core";
+import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-core";
 import { formatUsageSummary, useChat, type ChatTurn } from "@swaff-y/thunder-core";
-import {
-  ActionCardChart,
-  ActionCardWebImages,
-  ChatError,
-  ChatMarkdown,
-  type ChatErrorOverride,
-} from "@swaff-y/thunder-core/web";
+import { ActionCardChart, ActionCardWebImages, ChatError, ChatMarkdown } from "@swaff-y/thunder-core/web";
 import { reauthenticate } from "../../api/auth";
-import { OPEN_SETTINGS_EVENT } from "../desktop/SettingsModal";
 import ActionOverlay from "./ActionOverlay";
 import ActionCardList from "./ActionCardList";
 import ActionCardQueue from "./ActionCardQueue";
@@ -27,20 +20,9 @@ function openImage(url: string): void {
   void window.thunder?.shell.openInHaloBrowser(url);
 }
 
-function reauthenticateQuietly(): Promise<void> {
+function refreshSession(): Promise<void> {
   return reauthenticate().then(() => undefined);
 }
-
-/** The fix is granting model access in AWS, so Retry would fail the same way. */
-const CHAT_ERROR_OVERRIDES: Partial<Record<ChatErrorKind, ChatErrorOverride>> = {
-  bedrock_access_denied: {
-    message: "Claude isn't enabled for this AWS region.",
-    action: {
-      label: "Open Settings",
-      onSelect: () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT)),
-    },
-  },
-};
 
 const RUNNING_QUERY = "Running catalogue query…";
 const THINKING = "Thinking…";
@@ -417,8 +399,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
                 error={turn.error}
                 message={turn.message}
                 onRetry={() => handleRetry(turn)}
-                onReauthenticate={reauthenticateQuietly}
-                overrides={CHAT_ERROR_OVERRIDES}
+                onReauthenticate={refreshSession}
               />
             )}
           </li>

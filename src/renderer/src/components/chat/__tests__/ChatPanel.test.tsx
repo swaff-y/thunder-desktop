@@ -12,10 +12,10 @@ import {
   type TurnUsage,
 } from "@swaff-y/thunder-core";
 import ChatPanel from "../ChatPanel";
-import { OPEN_SETTINGS_EVENT } from "../../desktop/SettingsModal";
 import { BrowserNavProvider } from "../../../browser/BrowserNavContext";
 import {
   answer,
+  chartAction,
   deferredAnswer,
   listAction,
   singleAction,
@@ -233,10 +233,8 @@ describe("ChatPanel", () => {
       expect(openExternal).toHaveBeenCalledWith("https://example.com/docs");
     });
 
-    it("offers Open Settings, not Retry, when Claude is not enabled for the region", async () => {
+    it("shows the shared copy and no way out when the catalogue has no model access", async () => {
       const user = userEvent.setup();
-      const opened = vi.fn();
-      window.addEventListener(OPEN_SETTINGS_EVENT, opened);
       renderPanel(
         vi.fn<ChatSend>(async () => ({
           ok: false,
@@ -247,12 +245,32 @@ describe("ChatPanel", () => {
 
       await askQuestion(user, "who is popular?");
 
-      expect(await screen.findByText("Claude isn't enabled for this AWS region.")).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Open Settings" }));
-      window.removeEventListener(OPEN_SETTINGS_EVENT, opened);
+      expect(await screen.findByText("Chat isn't enabled for this catalogue yet.")).toBeVisible();
+      expect(within(transcript()).queryByRole("button")).not.toBeInTheDocument();
+    });
 
-      expect(opened).toHaveBeenCalledTimes(1);
+    it("draws a chart turn as the shared chart table", async () => {
+      const user = userEvent.setup();
+      renderPanel(
+        vi.fn(async () =>
+          answer(
+            "Here they are.",
+            chartAction("get_top_entities", "Clicks by movie", "Clicks", [
+              { name: "Tester", value: 1240 },
+              { name: "Halo Movie", value: 3 },
+            ])
+          )
+        )
+      );
+
+      await askQuestion(user, "chart the top movies");
+
+      const table = await screen.findByRole("table");
+      expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
+        "Tester",
+        "Halo Movie",
+      ]);
+      expect(within(table).getByRole("cell", { name: "1,240" })).toBeInTheDocument();
     });
 
     it("opens a web image through the Halo browser", async () => {

@@ -1,22 +1,18 @@
 // Desktop-only port — web-thunder's mobile branch is intentionally dropped (TD-012).
 import { useEffect, useRef, useCallback, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Row, Col, ToggleButton, ToggleButtonGroup } from "react-bootstrap";
+import { Row, Col } from "react-bootstrap";
 import { useCategoryList } from "../hooks/useCategories";
 import { useListFilter } from "../hooks/useListFilter";
 import { getCategoryConfig, processedImageUrl } from "../types";
 import type { ActorGender } from "../types";
 import { trackEntityClick } from "../api/halo";
 import FilterBar from "../components/shared/FilterBar";
+import GenderFilter from "../components/shared/GenderFilter";
 import NationalityFlag from "../components/shared/NationalityFlag";
 import LoadMore from "../components/shared/LoadMore";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import ErrorState from "../components/shared/ErrorState";
-
-/** react-bootstrap types `ToggleButtonGroup`'s value as `any`, so narrow it here. */
-function toGender(value: unknown): ActorGender | null {
-  return value === "male" || value === "female" ? value : null;
-}
 
 export default function CategoryList() {
   const { category } = useParams<{ category: string }>();
@@ -108,29 +104,11 @@ export default function CategoryList() {
             />
           )}
           {config.genderFilterable && (
-            <ToggleButtonGroup
-              className="gender-filter"
-              type="radio"
-              role="radiogroup"
-              name="gender"
-              aria-label={`Filter ${config.label.toLowerCase()} by gender`}
-              value={gender ?? "all"}
-              onChange={(next: unknown) => setGender(toGender(next))}
-            >
-              <ToggleButton id="gender-all" value="all" variant="outline-light">
-                All
-              </ToggleButton>
-              <ToggleButton id="gender-male" value="male" variant="outline-light">
-                Male
-              </ToggleButton>
-              <ToggleButton
-                id="gender-female"
-                value="female"
-                variant="outline-light"
-              >
-                Female
-              </ToggleButton>
-            </ToggleButtonGroup>
+            <GenderFilter
+              value={gender}
+              onChange={setGender}
+              label={config.label.toLowerCase()}
+            />
           )}
         </div>
       )}
@@ -209,26 +187,6 @@ export default function CategoryList() {
         .category-controls .filter-bar {
           flex: 1 1 260px;
           margin-bottom: 0;
-        }
-        .gender-filter .btn {
-          background: var(--color-surface);
-          border-color: var(--color-border);
-          color: var(--color-text-muted);
-          font-size: var(--text-body-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .gender-filter .btn:hover {
-          background: var(--color-surface-light);
-          color: var(--color-text);
-        }
-        .gender-filter .btn-check:checked + .btn {
-          background: var(--color-accent);
-          border-color: var(--color-accent);
-          color: var(--color-white-text);
-        }
-        .gender-filter .btn-check:focus-visible + .btn {
-          outline: 2px solid var(--color-accent-light);
-          outline-offset: 2px;
         }
         .desktop-list-card {
           cursor: pointer;

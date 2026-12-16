@@ -202,7 +202,7 @@ export default function DesktopCard({ record }: DesktopCardProps) {
         .cart-btn.in-cart {
           border-color: var(--color-cta);
           color: var(--color-cta);
-          background: rgba(244, 63, 94, 0.1);
+          background: color-mix(in srgb, var(--color-cta) 10%, transparent);
         }
         .cart-btn:disabled {
           opacity: 0.3;

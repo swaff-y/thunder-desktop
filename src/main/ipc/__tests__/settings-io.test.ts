@@ -453,7 +453,7 @@ describe('settings-io (TD-018)', () => {
     })
 
     it('no-ops when the stored apiUrl is not a string (defensive)', () => {
-      writeFileSync(path, JSON.stringify({ apiUrl: 42, downloadFolder: '/tmp' }))
+      writeFileSync(path, JSON.stringify({ apiUrl: 42 }))
       migrateSetting(path, PROD, 'apiUrl', [LEGACY])
       // File untouched — readSettings will fall back to defaults at
       // the next read regardless.
@@ -547,6 +547,22 @@ describe('settings-io (TD-018)', () => {
       expect(raw).not.toHaveProperty('bedrockRegion')
       expect(raw).not.toHaveProperty('bedrockModelId')
       expect(raw.contextUrl).toBe(DEFAULTS.contextUrl)
+    })
+
+    it('removes the downloadFolder and userAgent keys the Browser tab left behind (TD-111)', () => {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          apiUrl: legacyFile.apiUrl,
+          downloadFolder: '/tmp/Thunder',
+          userAgent: 'CustomUA/1.0'
+        })
+      )
+      dropRetiredSettings(path, DEFAULTS)
+      const raw = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+      expect(raw).not.toHaveProperty('downloadFolder')
+      expect(raw).not.toHaveProperty('userAgent')
+      expect(raw.apiUrl).toBe(legacyFile.apiUrl)
     })
 
     it('keeps the settings the user actually chose', () => {

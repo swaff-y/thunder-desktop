@@ -47,9 +47,10 @@ function coerceTrimmed(value: unknown, fallback: string): string {
 
 function coerce(partial: Partial<ThunderSettings>, defaults: ThunderSettings): ThunderSettings {
   return {
-    apiUrl: typeof partial.apiUrl === 'string' && partial.apiUrl.length > 0
-      ? partial.apiUrl
-      : defaults.apiUrl,
+    apiUrl:
+      typeof partial.apiUrl === 'string' && partial.apiUrl.length > 0
+        ? partial.apiUrl
+        : defaults.apiUrl,
     contextUrl: coerceTrimmed(partial.contextUrl, defaults.contextUrl),
     chatEnabled:
       typeof partial.chatEnabled === 'boolean' ? partial.chatEnabled : defaults.chatEnabled,
@@ -107,10 +108,16 @@ export function ensureSettingsFile(filePath: string, defaults: ThunderSettings):
 type MigratableSettingKey = 'apiUrl' | 'contextUrl'
 
 /**
- * TD-065: keys the app no longer reads, left behind in every settings
- * file written before the cutover.
+ * TD-065, TD-111: keys the app no longer reads, left behind in every
+ * settings file written before those tickets.
  */
-const RETIRED_SETTING_KEYS: ReadonlyArray<string> = ['mcpUrl', 'bedrockRegion', 'bedrockModelId']
+const RETIRED_SETTING_KEYS: ReadonlyArray<string> = [
+  'mcpUrl',
+  'bedrockRegion',
+  'bedrockModelId',
+  'downloadFolder',
+  'userAgent'
+]
 
 /**
  * Rewrites a settings file that still carries a retired key, dropping

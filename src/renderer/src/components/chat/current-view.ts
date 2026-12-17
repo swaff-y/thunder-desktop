@@ -21,7 +21,7 @@ import { getCategoryConfig } from "../../types";
  * The pure half: a path from `HashRouter` to the view it stands for, or
  * `null` when the page has nothing the agent can use.
  *
- * `null` is the normal answer — Home, Stats, Browser, Multi-watch, Login and
+ * `null` is the normal answer — Home, Stats, Multi-watch, Login and
  * every unrecognised segment all land here. An unknown category resolves to
  * nothing rather than to a guessed singular, the same rule `catalogueRoute`
  * applies to `image`.

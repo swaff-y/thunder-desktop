@@ -14,7 +14,6 @@ import {
   useViewTracking,
   type TrackedViewSource
 } from './components/chat/current-view'
-import { DownloadsProvider } from './browser/useDownloads'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import CategoryList from './pages/CategoryList'
@@ -66,8 +65,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }): React.JSX.
 }
 
 // TD-035: a single shared DesktopLayout across protected routes keeps
-// the persistent <BrowserPage> mounted on tab switches, which is what
-// preserves the embedded webview's URL, history, and DOM state.
+// the persistent Watch player mounted on tab switches.
 function ProtectedDesktopOutlet(): React.JSX.Element {
   return (
     <ProtectedRoute>
@@ -92,9 +90,9 @@ function AppRoutes(): React.JSX.Element {
       <Route element={<ProtectedDesktopOutlet />}>
         <Route path="/" element={<Home />} />
         <Route path="/stats" element={<Stats />} />
-        {/* TD-035: BrowserPage is rendered persistently in DesktopLayout;
-            the route exists only so /browser links and sidebar match. */}
-        <Route path="/browser" element={null} />
+        {/* TD-111: the Browser tab moved to halo-browser. Without this, a
+            stale #/browser hash would match /:category below. */}
+        <Route path="/browser" element={<Navigate to="/" replace />} />
         {/* TD-038 follow-up: Watch is rendered persistently in DesktopLayout
             so the <video> element survives tab switches; the route exists
             only so /watch links match the protected outlet. */}
@@ -116,8 +114,8 @@ function AppRoutes(): React.JSX.Element {
 }
 
 // TD-094: the launch gate renders in place of its children, not around
-// them — a locked app must not mount a route, a layout or the embedded
-// webview behind the lock screen. Exported so that is testable without
+// them — a locked app must not mount a route or a layout
+// behind the lock screen. Exported so that is testable without
 // standing up the whole router.
 export function LaunchGate({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { isLocked } = useAuth()
@@ -133,16 +131,14 @@ function App(): React.JSX.Element {
           <ChatBridgeProvider>
             <AuthProvider>
               <CartProvider>
-                <DownloadsProvider>
-                  <LaunchGate>
-                    {/* TD-094: inside the gate, not above it. Keyed on
-                        `isAuthenticated`, it would otherwise send an
-                        authenticated capabilities request from behind a
-                        locked launch screen. */}
-                    <ChatCapabilitiesTracker />
-                    <AppRoutes />
-                  </LaunchGate>
-                </DownloadsProvider>
+                <LaunchGate>
+                  {/* TD-094: inside the gate, not above it. Keyed on
+                      `isAuthenticated`, it would otherwise send an
+                      authenticated capabilities request from behind a
+                      locked launch screen. */}
+                  <ChatCapabilitiesTracker />
+                  <AppRoutes />
+                </LaunchGate>
               </CartProvider>
             </AuthProvider>
           </ChatBridgeProvider>

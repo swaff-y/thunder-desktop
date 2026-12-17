@@ -50,7 +50,7 @@ export function TabHistoryProvider({ children }: { children: ReactNode }) {
   // The most recent non-/watch pathname (updated on every non-watch route,
   // including category pages). Used by resolveWatchBackTarget as the Back
   // target when no category tab owns the current watch — i.e. when the watch
-  // was opened from a neutral surface like Home, Stats, or Browser. Category-
+  // was opened from a neutral surface like Home or Stats. Category-
   // originated watches short-circuit on the `activeTab` guard before this is
   // consulted, so the broader recording is harmless.
   const [lastNonWatchPath, setLastNonWatchPath] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export function TabHistoryProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Navigated to a neutral surface (Home, Stats, MultiWatch, Browser). Drop
+    // Navigated to a neutral surface (Home, Stats, MultiWatch). Drop
     // any stale tab attribution so the next /watch/:id is treated as
     // originating from here, not from the previously-visited category tab.
     if (lastDirectTab !== null) setLastDirectTab(null);

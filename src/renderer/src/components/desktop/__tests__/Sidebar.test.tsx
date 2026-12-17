@@ -40,7 +40,6 @@ describe("Sidebar", () => {
       "Webscenes",
       "Franchises",
       "Tags",
-      "Browser",
       "Stats",
     ]);
   });

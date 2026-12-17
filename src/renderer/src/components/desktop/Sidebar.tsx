@@ -7,7 +7,6 @@ import {
   IoDesktopOutline,
   IoGridOutline,
   IoPricetagOutline,
-  IoGlobeOutline,
   IoStatsChartOutline
 } from 'react-icons/io5'
 import type { IconType } from 'react-icons'
@@ -28,7 +27,6 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/webscenes', label: 'Webscenes', icon: IoDesktopOutline, tabKey: 'webscenes' },
   { path: '/franchises', label: 'Franchises', icon: IoGridOutline, tabKey: 'franchises' },
   { path: '/tags', label: 'Tags', icon: IoPricetagOutline, tabKey: 'tags' },
-  { path: '/browser', label: 'Browser', icon: IoGlobeOutline },
   { path: '/stats', label: 'Stats', icon: IoStatsChartOutline }
 ]
 

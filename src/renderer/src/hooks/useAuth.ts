@@ -286,17 +286,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // reads the token per request — clearing it first would leave the
     // transcript on the server with nothing able to delete it.
     clearChat();
-    // TD-035: clear the embedded browser's partition (cookies / storage)
-    // alongside the keychain so the next user can't see the previous
-    // session's data. The webview itself resets on its own — flipping
-    // isAuthenticated unmounts ProtectedDesktopOutlet → DesktopLayout →
-    // BrowserPage → webview, so React state and history are dropped.
     // TD-094: the remembered password goes with the session. Leaving it
     // behind would hand the next person at the machine a sign-in.
     const results = await Promise.allSettled([
       window.thunder?.auth.clear(),
       window.thunder?.auth.biometric?.forget(),
-      window.thunder?.browser?.clearSession(),
     ]);
     for (const r of results) {
       if (r.status === "rejected") {

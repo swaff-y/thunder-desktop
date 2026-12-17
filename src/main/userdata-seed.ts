@@ -55,9 +55,9 @@ export const AWS_CREDENTIALS_FILENAME = 'thunder-desktop-aws.enc'
 
 /**
  * Copied on first dev launch. Deliberately not the whole directory: the
- * Chromium profile (cookies, IndexedDB, the React Query cache) is left
- * behind so a dev session starts on a clean browser profile rather than
- * inheriting prod's logged-in sites.
+ * Chromium profile (the app's own cookies, storage and React Query cache)
+ * is left behind so a dev session starts clean rather than inheriting
+ * prod's cached data.
  */
 export const SEEDED_FILENAMES: ReadonlyArray<string> = [
   SETTINGS_FILENAME,

@@ -63,6 +63,9 @@ grep -a "launched" /tmp/td-driver.log
 Every command prints `__DONE__` when it finishes — poll for that instead of
 guessing a `sleep`.
 
+A signed-in launch lands on Home (`#/`), the route the driver works from;
+`clicktext` moves to any other sidebar entry.
+
 **Never `: > /tmp/td-driver.log` while the driver is running.** Truncating it
 does not reset the writer's file offset, so the next write lands at the old
 offset and the gap fills with NUL bytes — the log reads as empty or "binary
@@ -105,9 +108,6 @@ built app. `npm run dev:prod` points at the prod backend instead of dev.
 
 ## Gotchas
 
-- **A signed-in launch lands on Home (`#/`).** That is the route the driver
-  works from; `clicktext` moves to any other sidebar entry. The embedded
-  Browser tab is gone (TD-111), and `#/browser` redirects to Home.
 - **Unpackaged runs use a separate profile.** `<userData>-dev`, i.e.
   `~/Library/Application Support/thunder-desktop-dev/` — settings, auth token
   and window state all live there, not in the packaged app's directory

@@ -26,7 +26,6 @@ const { ThemeProvider } = await import("../../ThemeProvider");
 
 const SETTINGS: ThunderSettings = {
   apiUrl: "https://halo.example/",
-  downloadFolder: "/tmp/Thunder",
   contextUrl: "https://ctx.example/v1",
   chatEnabled: false,
   requireTouchIdOnLaunch: false,

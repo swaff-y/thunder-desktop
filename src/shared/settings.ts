@@ -161,9 +161,6 @@ export const THEME_BACKGROUND: Record<Theme, string> = {
  *
  * - `apiUrl`        — Halo backend the desktop client talks to. Tunable
  *                     so we can repoint at staging/local without a rebuild.
- * - `downloadFolder`— Destination for any future "save to disk" actions.
- * - `userAgent`     — Optional override for the embedded webview's UA
- *                     (needed for sites that 403 Electron's default).
  * - `contextUrl`    — TD-065: thunder-context deployment backing the AI chat.
  * - `chatEnabled`   — TD-052: master switch for the AI chat surface.
  *                     Ships `false`; TD-056 is what makes it visible.
@@ -181,8 +178,6 @@ export const THEME_BACKGROUND: Record<Theme, string> = {
  */
 export interface ThunderSettings {
   apiUrl: string
-  downloadFolder: string
-  userAgent?: string
   contextUrl: string
   chatEnabled: boolean
   requireTouchIdOnLaunch: boolean

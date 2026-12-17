@@ -46,13 +46,10 @@ function coerceTrimmed(value: unknown, fallback: string): string {
 }
 
 function coerce(partial: Partial<ThunderSettings>, defaults: ThunderSettings): ThunderSettings {
-  const out: ThunderSettings = {
+  return {
     apiUrl: typeof partial.apiUrl === 'string' && partial.apiUrl.length > 0
       ? partial.apiUrl
       : defaults.apiUrl,
-    downloadFolder: typeof partial.downloadFolder === 'string' && partial.downloadFolder.length > 0
-      ? partial.downloadFolder
-      : defaults.downloadFolder,
     contextUrl: coerceTrimmed(partial.contextUrl, defaults.contextUrl),
     chatEnabled:
       typeof partial.chatEnabled === 'boolean' ? partial.chatEnabled : defaults.chatEnabled,
@@ -65,12 +62,6 @@ function coerce(partial: Partial<ThunderSettings>, defaults: ThunderSettings): T
         : defaults.requireTouchIdOnLaunch,
     theme: isThemePreference(partial.theme) ? partial.theme : defaults.theme
   }
-  if (typeof partial.userAgent === 'string' && partial.userAgent.length > 0) {
-    out.userAgent = partial.userAgent
-  } else if (defaults.userAgent !== undefined) {
-    out.userAgent = defaults.userAgent
-  }
-  return out
 }
 
 export function writeSettingsFile(filePath: string, settings: ThunderSettings): void {
@@ -110,9 +101,8 @@ export function ensureSettingsFile(filePath: string, defaults: ThunderSettings):
 
 /**
  * The string-valued settings a migration may rewrite. Deliberately not
- * `keyof ThunderSettings`: `chatEnabled` is a boolean the user toggles,
- * and `downloadFolder` is a path they picked — neither has a
- * "previously shipped default" worth rewriting.
+ * `keyof ThunderSettings`: `chatEnabled` is a boolean the user toggles and
+ * has no "previously shipped default" worth rewriting.
  */
 type MigratableSettingKey = 'apiUrl' | 'contextUrl'
 

@@ -113,7 +113,7 @@ describe('will-navigate', () => {
   it('allows the dev server origin', () => {
     const { navigate } = guardedWindow(DEV_APP)
 
-    expect(navigate('http://localhost:5173/#/browser')).toBe(false)
+    expect(navigate('http://localhost:5173/#/stats')).toBe(false)
     expect(navigate('http://localhost:5173/other')).toBe(false)
   })
 })

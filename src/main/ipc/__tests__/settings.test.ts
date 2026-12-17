@@ -30,7 +30,6 @@ vi.mock('electron', () => ({
     isPackaged: false,
     getPath: (name: string) => {
       if (name === 'userData') return dir
-      if (name === 'downloads') return dir
       throw new Error(`unexpected path request: ${name}`)
     }
   },
@@ -81,8 +80,6 @@ describe('settings IPC validation (TD-052)', () => {
 
   it('accepts every key in the schema', async () => {
     await expect(setSetting('apiUrl', 'https://halo.example/')).resolves.toBeUndefined()
-    await expect(setSetting('downloadFolder', '/tmp/Thunder')).resolves.toBeUndefined()
-    await expect(setSetting('userAgent', 'UA/1.0')).resolves.toBeUndefined()
     await expect(setSetting('contextUrl', 'https://ctx.example/v1')).resolves.toBeUndefined()
   })
 

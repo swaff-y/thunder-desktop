@@ -31,7 +31,7 @@ vi.mock('electron', () => ({
   app: {
     isPackaged: false,
     getPath: (name: string) => {
-      if (name === 'userData' || name === 'downloads') return dir
+      if (name === 'userData') return dir
       throw new Error(`unexpected path request: ${name}`)
     }
   },
@@ -96,7 +96,7 @@ beforeEach(async () => {
   rmSync(CREDENTIALS_PATH, { force: true })
   writeFileSync(
     join(dir, 'thunder-desktop-settings.json'),
-    JSON.stringify({ apiUrl: API_URL, downloadFolder: dir, contextUrl: 'https://ctx.example/v1' })
+    JSON.stringify({ apiUrl: API_URL, contextUrl: 'https://ctx.example/v1' })
   )
   fetchMock = vi.fn(async () => loginResponse(SESSION))
   vi.stubGlobal('fetch', fetchMock)

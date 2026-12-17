@@ -7,22 +7,13 @@
     <key>com.apple.security.cs.allow-jit</key>
     <true/>
 
-    <!-- Renderer + embedded webview need outbound HTTP. -->
+    <!-- The renderer needs outbound HTTP. -->
     <key>com.apple.security.network.client</key>
     <true/>
 
-    <!-- Download folder picker (Settings → Choose Folder). -->
-    <key>com.apple.security.files.user-selected.read-write</key>
-    <true/>
-
-    <!-- Default download destination is ~/Downloads/Thunder. -->
-    <key>com.apple.security.files.downloads.read-write</key>
-    <true/>
-
-    <!-- TD-037: spawn the bundled ffmpeg-static binary for HLS-to-MP4
-         remux. Hardened Runtime blocks loading dylibs that aren't
-         signed by the same team unless this entitlement is granted;
-         the ffmpeg binary loads several. -->
+    <!-- The build is ad-hoc signed, so no binary carries a Team ID, and
+         the Hardened Runtime refuses to load Electron Framework without
+         this. Drop it once builds are signed with a Developer ID. -->
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
   </dict>

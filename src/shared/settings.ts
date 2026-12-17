@@ -142,7 +142,7 @@ export function isThemePreference(value: unknown): value is ThemePreference {
 
 export function resolveTheme(preference: ThemePreference, systemIsDark: boolean): Theme {
   if (preference !== 'system') return preference
-  return systemIsDark ? 'dark' : 'light'
+  return thunderTokens.systemThemes[systemIsDark ? 'dark' : 'light']
 }
 
 /**

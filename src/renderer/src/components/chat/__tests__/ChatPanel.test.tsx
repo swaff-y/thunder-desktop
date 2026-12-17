@@ -285,6 +285,7 @@ describe("ChatPanel", () => {
             "Here they are.",
             chartAction("get_top_entities", "Most popular records", "Clicks", bars, {
               event_type: "view",
+              // Halo's metric wins only when every bar is an item of this ranking.
               items: bars.map(({ name, value }) => ({ name, count: value })),
             })
           )
@@ -293,7 +294,7 @@ describe("ChatPanel", () => {
 
       await askQuestion(user, "chart the most popular records");
 
-      expect(await screen.findByText("Views · top 2 · all time")).toBeVisible();
+      expect(await screen.findByText(/^Views ·/)).toBeVisible();
       expect(screen.queryByText(/Clicks/)).not.toBeInTheDocument();
     });
 

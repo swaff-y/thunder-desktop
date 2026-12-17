@@ -64,8 +64,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }): React.JSX.
   return <>{children}</>
 }
 
-// TD-035: a single shared DesktopLayout across protected routes keeps
-// the persistent Watch player mounted on tab switches.
+// TD-035, TD-038 follow-up: one DesktopLayout shared across the protected
+// routes keeps Watch and the chat drawer mounted through tab switches.
 function ProtectedDesktopOutlet(): React.JSX.Element {
   return (
     <ProtectedRoute>
@@ -76,7 +76,7 @@ function ProtectedDesktopOutlet(): React.JSX.Element {
   )
 }
 
-function AppRoutes(): React.JSX.Element {
+export function AppRoutes(): React.JSX.Element {
   return (
     <Routes>
       <Route
@@ -114,9 +114,8 @@ function AppRoutes(): React.JSX.Element {
 }
 
 // TD-094: the launch gate renders in place of its children, not around
-// them — a locked app must not mount a route or a layout
-// behind the lock screen. Exported so that is testable without
-// standing up the whole router.
+// them — a locked app must not mount a route or a layout behind the lock
+// screen. Exported so that is testable without standing up the whole router.
 export function LaunchGate({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { isLocked } = useAuth()
   if (isLocked) return <LaunchLock />

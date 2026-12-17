@@ -5,44 +5,36 @@
  */
 
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../hooks/useAuth", () => ({
-  AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useAuth: () => ({ isAuthenticated: true, isLoading: false, isLocked: false }),
-}));
-
-vi.mock("../hooks/useChatBridge", () => ({
-  useChatBridge: () => ({}),
-}));
-
-vi.mock("@swaff-y/thunder-core", () => ({
-  ChatProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
 
 vi.mock("../layouts/DesktopLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("../components/chat/ChatWriteTracker", () => ({ default: () => null }));
-vi.mock("../components/chat/ChatCapabilitiesTracker", () => ({ default: () => null }));
 vi.mock("../pages/Home", () => ({ default: () => <h1>Home page</h1> }));
 vi.mock("../pages/CategoryList", () => ({ default: () => <h1>Category page</h1> }));
 
-const App = (await import("../App")).default;
+const { AppRoutes } = await import("../App");
 
-afterEach(() => {
-  window.location.hash = "";
-});
+function CurrentPath(): React.JSX.Element {
+  return <p data-testid="path">{useLocation().pathname}</p>;
+}
 
-describe("App routing", () => {
-  it("sends a stale #/browser hash to Home", async () => {
-    window.location.hash = "#/browser";
-
-    render(<App />);
+describe("AppRoutes", () => {
+  it("sends a stale /browser route to Home", async () => {
+    render(
+      <MemoryRouter initialEntries={["/browser"]}>
+        <AppRoutes />
+        <CurrentPath />
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByRole("heading", { name: "Home page" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Category page" })).not.toBeInTheDocument();
-    expect(window.location.hash).toBe("#/");
+    expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/);
   });
 });

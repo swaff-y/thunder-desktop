@@ -273,6 +273,30 @@ describe("ChatPanel", () => {
       expect(within(table).getByRole("cell", { name: "1,240" })).toBeInTheDocument();
     });
 
+    it("captions a records ranking with the metric Halo ranked by, not the model's label", async () => {
+      const user = userEvent.setup();
+      const bars = [
+        { name: "Tester", value: 1240 },
+        { name: "Halo Movie", value: 3 },
+      ];
+      renderPanel(
+        vi.fn(async () =>
+          answer(
+            "Here they are.",
+            chartAction("get_top_entities", "Most popular records", "Clicks", bars, {
+              event_type: "view",
+              items: bars.map(({ name, value }) => ({ name, count: value })),
+            })
+          )
+        )
+      );
+
+      await askQuestion(user, "chart the most popular records");
+
+      expect(await screen.findByText("Views · top 2 · all time")).toBeVisible();
+      expect(screen.queryByText(/Clicks/)).not.toBeInTheDocument();
+    });
+
     it("opens a web image through the Halo browser", async () => {
       const user = userEvent.setup();
       renderPanel(vi.fn(async () => answer("Here are five.", webImagesAction("gifs of Tom Hardy"))));

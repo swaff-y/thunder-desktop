@@ -38,9 +38,10 @@ export function chartAction(
   tool: string,
   title: string,
   metricLabel: string,
-  bars: ChartBar[]
+  bars: ChartBar[],
+  result: unknown = null
 ): ChatAction {
-  return { kind: "chart", tool, args: {}, title, result: null, metricLabel, bars };
+  return { kind: "chart", tool, args: {}, title, result, metricLabel, bars };
 }
 
 export function uploadAction(

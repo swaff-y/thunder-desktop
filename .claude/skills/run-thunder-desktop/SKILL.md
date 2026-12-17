@@ -105,9 +105,9 @@ built app. `npm run dev:prod` points at the prod backend instead of dev.
 
 ## Gotchas
 
-- **`app.firstWindow()` is the renderer, but it is not the only window.** The
-  Browser tab mounts a `<webview>` that Playwright reports as a second window
-  (`https://www.google.com/`). Do not iterate windows looking for "the" page.
+- **A signed-in launch lands on Home (`#/`).** That is the route the driver
+  works from; `clicktext` moves to any other sidebar entry. The embedded
+  Browser tab is gone (TD-111), and `#/browser` redirects to Home.
 - **Unpackaged runs use a separate profile.** `<userData>-dev`, i.e.
   `~/Library/Application Support/thunder-desktop-dev/` — settings, auth token
   and window state all live there, not in the packaged app's directory

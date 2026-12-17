@@ -53,8 +53,8 @@ const COMMANDS = {
     })
     page = await app.firstWindow()
     await page.waitForLoadState('domcontentloaded')
-    // No clean "React has painted" signal; the Browser tab's <webview> also
-    // registers as a window and must not be mistaken for the UI.
+    // No clean "React has painted" signal, so wait. A signed-in launch lands
+    // on Home (`#/`).
     await sleep(4_000)
     console.log('launched. windows:', app.windows().map((w) => w.url()).join(' | '))
   },

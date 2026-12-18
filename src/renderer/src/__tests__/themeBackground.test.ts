@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { describe, expect, it } from 'vitest'
-import { THEME_BACKGROUND, type Theme } from '../../../shared/settings'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { THEME_BACKGROUND, type Theme, type ThemePreference } from '../../../shared/settings'
 
 // TD-112: the window paints THEME_BACKGROUND before the renderer's CSS loads,
 // so this proves the token it reads is the one thunder-core renders as each
@@ -24,4 +24,12 @@ describe('THEME_BACKGROUND', () => {
       expect(paletteBackground(theme)?.toLowerCase()).toBe(background.toLowerCase())
     }
   )
+})
+
+// TD-133: enforced by `npm run typecheck`, so a palette thunder-core adds or
+// renames fails the build until THEME_PREFERENCES lists it.
+describe('THEME_PREFERENCES', () => {
+  it("offers exactly thunder-core's palettes besides system", () => {
+    expectTypeOf<Exclude<ThemePreference, 'system'>>().toEqualTypeOf<Theme>()
+  })
 })

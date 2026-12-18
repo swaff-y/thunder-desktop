@@ -1,4 +1,4 @@
-import { thunderTokens } from '@swaff-y/thunder-core/headless'
+import { thunderTokens, type ThunderThemeName } from '@swaff-y/thunder-core/headless'
 
 /**
  * TD-018: shared settings contract used by all three boundaries
@@ -126,14 +126,20 @@ export function resolveDefaultContextUrl(options: {
 }
 
 /**
- * TD-112: the Appearance choices, matching web-thunder's `useTheme`.
+ * TD-112: the Appearance choices, matching web-thunder's `useTheme`, in
+ * the order the ThemePicker shows them. TD-133: the names other than
+ * `system` are thunder-core's palettes, checked in themeBackground.test.ts.
  * `system` is a preference only; it resolves to a {@link Theme} from the
  * OS appearance.
  */
 export const THEME_PREFERENCES = ['system', 'original', 'light', 'dark'] as const
 export type ThemePreference = (typeof THEME_PREFERENCES)[number]
-export type Theme = Exclude<ThemePreference, 'system'>
+export type Theme = ThunderThemeName
 
+/**
+ * Deliberately not `thunderTokens.defaultTheme`: a thunder-core upgrade must
+ * not change what existing installs show (TD-133).
+ */
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'original'
 
 export function isThemePreference(value: unknown): value is ThemePreference {

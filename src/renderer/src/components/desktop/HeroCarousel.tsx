@@ -30,6 +30,8 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
 
   return (
     <div className="hero-carousel">
+      {/* Quoted so a ")" or space in the url cannot end url(). jsdom normalises the
+          quotes, so the tests cannot see this; it was checked in Chromium (TD-127). */}
       <div
         className="hero-backdrop"
         style={{ backgroundImage: imageUrl ? `url(${JSON.stringify(imageUrl)})` : "none" }}

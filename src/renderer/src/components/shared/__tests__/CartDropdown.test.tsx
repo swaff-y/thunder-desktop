@@ -20,6 +20,7 @@ async function openQueue() {
     </MemoryRouter>
   );
   await userEvent.click(screen.getByRole("button", { name: "Watch queue" }));
+  expect(screen.getByText("Harbour Night")).toBeInTheDocument();
   return view.container.querySelector(".cart-item-thumb") as HTMLElement;
 }
 

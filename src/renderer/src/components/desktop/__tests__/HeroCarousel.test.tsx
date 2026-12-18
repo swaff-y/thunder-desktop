@@ -24,11 +24,13 @@ describe("HeroCarousel", () => {
         { url: null, status: "processing" },
         { url: "https://cdn.example/slot-1.jpg", status: "processed" },
       ])
-    ).toBe('url("https://cdn.example/slot-1.jpg")');
+    ).toBe(
+      // jsdom adds these quotes itself, so this checks the slot, not the quoting.
+      'url("https://cdn.example/slot-1.jpg")'
+    );
   });
 
   it("shows no image when no slot is processed", () => {
     expect(backdropImage([{ url: null, status: "processing" }])).toBe("none");
   });
-
 });

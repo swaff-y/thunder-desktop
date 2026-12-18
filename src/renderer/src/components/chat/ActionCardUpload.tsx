@@ -14,6 +14,7 @@ import {
   type UploadState,
   type UploadTarget,
 } from "@swaff-y/thunder-core";
+import { ActionCard } from "@swaff-y/thunder-core/web";
 import { fetchEntity, putUpload } from "../../api/halo";
 import { useActionImages } from "./useActionImages";
 
@@ -222,12 +223,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
   }
 
   return (
-    <section className="card-upload" aria-label={title}>
-      <header className="card-upload-head">
-        <span className="card-upload-kind">Action · upload</span>
-        <h3 className="card-upload-title">{title}</h3>
-      </header>
-
+    <ActionCard title={title} caption={`Image upload · ${target.entityType}`}>
       <div className="card-upload-body">
         {waiting && (
           <>
@@ -354,40 +350,10 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
       </div>
 
       <style>{`
-        .card-upload {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          margin-bottom: var(--space-md);
-          overflow: hidden;
-        }
-        .card-upload-head {
-          align-items: baseline;
-          background: var(--color-bg-alt);
-          border-bottom: 1px solid var(--color-border);
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .card-upload-kind {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-        .card-upload-title {
-          color: var(--color-text);
-          flex: 1;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-semibold);
-          margin: 0;
-        }
         .card-upload-body {
           display: flex;
           flex-direction: column;
           gap: var(--space-sm);
-          padding: var(--space-md);
         }
         .card-upload-zone {
           align-items: center;
@@ -491,7 +457,7 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
           margin: 0;
         }
       `}</style>
-    </section>
+    </ActionCard>
   );
 }
 

@@ -2,6 +2,7 @@ import { APP_ROUTES } from "./entity-routes";
 import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import { toListCard, type ListRow } from "@swaff-y/thunder-core";
+import { ActionCard } from "@swaff-y/thunder-core/web";
 
 /**
  * TD-057: the design's list card, drawn beneath the answer it belongs to.
@@ -32,23 +33,21 @@ export default function ActionCardList({
       : `${card.total} ${card.total === 1 ? "result" : "results"}`;
 
   return (
-    <section className="card-list" aria-label={card.title}>
-      <header className="card-list-head">
-        <span className="card-list-kind">Action · list</span>
-        <h3 className="card-list-title">{card.title}</h3>
-        <code className="card-list-tool">{card.tool}</code>
-        {onExpand !== undefined && (
+    <ActionCard
+      title={card.title}
+      caption={`${card.tool} · ${card.metricLabel}`}
+      actions={
+        onExpand === undefined ? undefined : (
           <button type="button" className="card-list-expand" onClick={onExpand}>
             Expand
           </button>
-        )}
-      </header>
-
+        )
+      }
+    >
       {shown === 0 ? (
         <p className="card-list-empty">{card.emptyMessage}</p>
       ) : (
         <>
-          <p className="card-list-column">{card.metricLabel}</p>
           <ul className="card-list-rows">
             {card.rows.map((row) => (
               <li key={row.key} className="card-list-row">
@@ -88,39 +87,6 @@ export default function ActionCardList({
       )}
 
       <style>{`
-        .card-list {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          margin-bottom: var(--space-md);
-          overflow: hidden;
-        }
-        .card-list-head {
-          align-items: baseline;
-          background: var(--color-bg-alt);
-          border-bottom: 1px solid var(--color-border);
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .card-list-kind {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-        .card-list-title {
-          color: var(--color-text);
-          flex: 1;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-semibold);
-          margin: 0;
-        }
-        .card-list-tool {
-          color: var(--color-accent-light);
-          font-size: var(--text-caption);
-        }
         .card-list-expand {
           background: none;
           border: 1px solid var(--color-border);
@@ -134,15 +100,6 @@ export default function ActionCardList({
           border-color: var(--color-accent);
           color: var(--color-text);
         }
-        .card-list-column {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          margin: 0;
-          padding: var(--space-xs) var(--space-md);
-          text-align: right;
-          text-transform: uppercase;
-        }
         .card-list-rows {
           list-style: none;
           margin: 0;
@@ -153,7 +110,7 @@ export default function ActionCardList({
           border-top: 1px solid var(--color-border);
           display: flex;
           gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
+          padding: var(--space-sm) 0;
         }
         .card-list-image {
           background: var(--color-bg-alt);
@@ -218,9 +175,9 @@ export default function ActionCardList({
           font-size: var(--text-caption);
           gap: var(--space-md);
           margin: 0;
-          padding: var(--space-sm) var(--space-md);
+          padding: var(--space-sm) 0;
         }
       `}</style>
-    </section>
+    </ActionCard>
   );
 }

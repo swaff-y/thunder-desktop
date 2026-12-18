@@ -11,7 +11,10 @@ import { fetchRecord } from "../../api/halo";
 import { useCart } from "../../hooks/useCart";
 import { useRecord } from "../../hooks/useRecord";
 import type { ContentRecord } from "../../types";
+import { ActionCard } from "@swaff-y/thunder-core/web";
 import { useActionImages } from "./useActionImages";
+
+const CAPTION = "Queueing these replaces whatever is in your watch queue.";
 
 /**
  * TC-046's queue card: four records the model picked out of a catalogue
@@ -103,17 +106,8 @@ function QueueCardBody({ card }: { card: QueueCard }): React.JSX.Element {
   }
 
   return (
-    <section className="card-queue" aria-label={card.title}>
-      <header className="card-queue-head">
-        <span className="card-queue-kind">Action · queue</span>
-        <h3 className="card-queue-title">{card.title}</h3>
-      </header>
-
+    <ActionCard title={card.title} caption={CAPTION}>
       <div className="card-queue-content">
-        <p className="card-queue-caption">
-          Queueing these <strong>replaces</strong> whatever is in your watch queue.
-        </p>
-
         <ul className="card-queue-rows">
           {card.items.map((item) => (
             <QueueRow key={item.id} item={item} />
@@ -139,49 +133,10 @@ function QueueCardBody({ card }: { card: QueueCard }): React.JSX.Element {
       </div>
 
       <style>{`
-        .card-queue {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          margin-bottom: var(--space-md);
-          overflow: hidden;
-        }
-        .card-queue-head {
-          align-items: baseline;
-          background: var(--color-bg-alt);
-          border-bottom: 1px solid var(--color-border);
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .card-queue-kind {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-        .card-queue-title {
-          color: var(--color-text);
-          flex: 1;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-semibold);
-          margin: 0;
-        }
         .card-queue-content {
           display: flex;
           flex-direction: column;
           gap: var(--space-sm);
-          padding: var(--space-md);
-        }
-        .card-queue-caption {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          margin: 0;
-        }
-        .card-queue-caption strong {
-          color: var(--color-text);
-          font-weight: var(--weight-semibold);
         }
         .card-queue-rows {
           display: flex;
@@ -245,6 +200,6 @@ function QueueCardBody({ card }: { card: QueueCard }): React.JSX.Element {
           margin: 0;
         }
       `}</style>
-    </section>
+    </ActionCard>
   );
 }

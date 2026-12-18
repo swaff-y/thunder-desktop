@@ -15,7 +15,7 @@ function renderCard(action: ChatAction) {
 }
 
 describe("ActionCardList", () => {
-  it("heads the card with the kind, the filtered title and the tool name", () => {
+  it("is a region named by the filtered title, captioned with the tool and the metric", () => {
     renderCard(
       listAction("list_entities", { entity_type: "actor", filter: "mar" }, {
         items: [{ id: "a-2", name: "Mara Vale", clicks: 88 }],
@@ -23,10 +23,8 @@ describe("ActionCardList", () => {
       })
     );
 
-    expect(screen.getByText("Action · list")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Actors starting with 'mar'" })).toBeInTheDocument();
-    expect(screen.getByText("list_entities")).toBeInTheDocument();
-    expect(screen.getByText("Clicks")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Actors starting with 'mar'" })).toBeInTheDocument();
+    expect(screen.getByText("list_entities · Clicks")).toBeInTheDocument();
     expect(screen.getByText("88")).toBeInTheDocument();
   });
 
@@ -119,7 +117,7 @@ describe("ActionCardList", () => {
       })
     );
 
-    expect(screen.getByText("Views")).toBeInTheDocument();
+    expect(screen.getByText("get_top_entities · Views")).toBeInTheDocument();
     expect(screen.getByText("all time")).toBeInTheDocument();
   });
 
@@ -190,5 +188,21 @@ describe("ActionCardList: Expand", () => {
     await user.click(screen.getByRole("button", { name: "Expand" }));
 
     expect(onExpand).toHaveBeenCalled();
+  });
+
+  it("reaches Expand from the keyboard", async () => {
+    const user = userEvent.setup();
+    const onExpand = vi.fn();
+    render(
+      <MemoryRouter>
+        <ActionCardList action={action} onExpand={onExpand} />
+      </MemoryRouter>
+    );
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Expand" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onExpand).toHaveBeenCalledOnce();
   });
 });

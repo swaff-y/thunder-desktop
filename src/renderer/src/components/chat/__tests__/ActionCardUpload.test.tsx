@@ -91,7 +91,7 @@ describe("ActionCardUpload", () => {
     renderCard(uploadAction(TOM, subject("processing"), "Upload an image for Tom Hardy"));
 
     expect(
-      screen.getByRole("heading", { name: "Upload an image for Tom Hardy" })
+      screen.getByRole("region", { name: "Upload an image for Tom Hardy" })
     ).toBeInTheDocument();
     expect(screen.getByText(/Drop an image here/)).toBeInTheDocument();
     expect(screen.getByLabelText(/choose a file/i)).toHaveAttribute("accept", "image/*");

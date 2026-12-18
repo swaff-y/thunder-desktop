@@ -2,7 +2,35 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { IoListOutline, IoCloseCircleOutline } from "react-icons/io5";
 import { useCart } from "../../hooks/useCart";
-import { processedImageUrl } from "../../types";
+import { useRecord } from "../../hooks/useRecord";
+import { processedImageUrl, type ContentRecord } from "../../types";
+
+type CartItemProps = {
+  item: ContentRecord;
+  onRemove: (id: string) => void;
+};
+
+function CartItem({ item, onRemove }: CartItemProps) {
+  const { data } = useRecord(item.id);
+  const current = data ?? item;
+  const thumbUrl = processedImageUrl(current);
+
+  function handleRemove() {
+    onRemove(item.id);
+  }
+
+  return (
+    <li className="cart-item">
+      <div className="cart-item-thumb">
+        {thumbUrl ? <img src={thumbUrl} alt="" /> : <div className="cart-item-no-img" />}
+      </div>
+      <span className="cart-item-name">{current.name}</span>
+      <button className="cart-item-remove" onClick={handleRemove} aria-label={`Remove ${current.name}`}>
+        <IoCloseCircleOutline size={18} />
+      </button>
+    </li>
+  );
+}
 
 export default function CartDropdown() {
   const [open, setOpen] = useState(false);
@@ -55,28 +83,9 @@ export default function CartDropdown() {
             <p className="cart-empty">Add records to watch together</p>
           ) : (
             <ul className="cart-list">
-              {items.map((item) => {
-                const thumbUrl = processedImageUrl(item);
-                return (
-                  <li key={item.id} className="cart-item">
-                    <div className="cart-item-thumb">
-                      {thumbUrl ? (
-                        <img src={thumbUrl} alt="" />
-                      ) : (
-                        <div className="cart-item-no-img" />
-                      )}
-                    </div>
-                    <span className="cart-item-name">{item.name}</span>
-                    <button
-                      className="cart-item-remove"
-                      onClick={() => remove(item.id)}
-                      aria-label="Remove"
-                    >
-                      <IoCloseCircleOutline size={18} />
-                    </button>
-                  </li>
-                );
-              })}
+              {items.map((item) => (
+                <CartItem key={item.id} item={item} onRemove={remove} />
+              ))}
             </ul>
           )}
 

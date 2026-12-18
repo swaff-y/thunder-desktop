@@ -247,8 +247,8 @@ export default function ActionOverlay({
       onKeyDown={handleKeyDown}
     >
       <header className="action-overlay-head">
-        {/* A list is titled in its header and a record in its body, exactly
-            as the two inline cards title themselves. */}
+        {/* A record's body already shows its name, so only a list takes the
+            title in the header. */}
         <span className={`action-overlay-kind${list ? "" : " action-overlay-kind--only"}`}>
           Action · {head.kind}
         </span>

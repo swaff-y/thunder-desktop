@@ -129,6 +129,8 @@ export default function ActionCardRecord({
           align-items: flex-start;
           display: flex;
           gap: var(--space-md);
+        }
+        :is(.image-carousel, .carousel-placeholder) + .card-single-meta {
           padding-top: var(--space-md);
         }
         .card-single-id {

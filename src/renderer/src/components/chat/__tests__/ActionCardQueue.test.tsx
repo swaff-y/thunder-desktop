@@ -102,7 +102,7 @@ describe("ActionCardQueue", () => {
   it("is a region named by its title", () => {
     renderCard(queueAction(ITEMS));
 
-    expect(screen.getByRole("region")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Four to watch" })).toBeInTheDocument();
   });
 
   it("says the button replaces what is queued", () => {

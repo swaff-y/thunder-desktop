@@ -339,12 +339,12 @@ describe("ChatPanel", () => {
 
     await user.type(composer(), "show me the first one");
     await user.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByText("Action · Record")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Nightjar Sessions" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back to list" }));
 
     expect(screen.getByText("Records starting with 'nig'")).toBeInTheDocument();
-    expect(screen.queryByText("Action · Record")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Nightjar Sessions" })).not.toBeInTheDocument();
   });
 
   it("offers no way back when the action before the record was not a list", async () => {
@@ -365,7 +365,7 @@ describe("ChatPanel", () => {
     await user.type(composer(), "show me rec-1");
     await user.click(screen.getByRole("button", { name: "Ask" }));
 
-    expect(await screen.findByText("Action · Record")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Nightjar Sessions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back to list" })).not.toBeInTheDocument();
   });
 
@@ -469,12 +469,12 @@ describe("ChatPanel", () => {
 
       await askQuestion(user, "how many views did that get?");
       await askQuestion(user, "open it");
-      expect(await screen.findByText("Action · Record")).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Nightjar Sessions" })).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Back to list" }));
 
       expect(screen.getByText("Records starting with 'nig'")).toBeInTheDocument();
-      expect(screen.queryByText("Action · Record")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Nightjar Sessions" })).not.toBeInTheDocument();
     });
 
     it("does not let a kind it has no branch for evict the card above it", async () => {

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import ImageCarousel, { type CarouselImage } from "../shared/ImageCarousel";
 import { toSingleCard } from "@swaff-y/thunder-core";
+import { ActionCard } from "@swaff-y/thunder-core/web";
 import { ChipSection } from "./record-parts";
 import { useCopyId } from "../../hooks/useCopyId";
 import { useActionImages } from "./useActionImages";
@@ -44,71 +45,70 @@ export default function ActionCardRecord({
   if (!card) return null;
 
   return (
-    <section className="card-single" aria-label={card.name}>
-      <header className="card-single-head">
-        <span className="card-single-kind">Action · {card.entityLabel}</span>
-        <code className="card-single-tool">{card.tool}</code>
-        {onBackToList !== undefined && (
-          <button type="button" className="card-single-back" onClick={onBackToList}>
-            Back to list
-          </button>
-        )}
-        {onExpand !== undefined && (
-          <button type="button" className="card-single-expand" onClick={onExpand}>
-            Expand
-          </button>
-        )}
-      </header>
+    <ActionCard
+      title={card.name}
+      caption={`${card.tool} · ${card.entityLabel}`}
+      actions={
+        onBackToList === undefined && onExpand === undefined ? undefined : (
+          <>
+            {onBackToList !== undefined && (
+              <button type="button" className="card-single-button" onClick={onBackToList}>
+                Back to list
+              </button>
+            )}
+            {onExpand !== undefined && (
+              <button type="button" className="card-single-button" onClick={onExpand}>
+                Expand
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      {card.image !== undefined && (
+        <ImageCarousel
+          images={slidesFor(images.slides, images.isLoading, images.isError)}
+          height={CAROUSEL_HEIGHT}
+          autoAdvance={false}
+          showControls
+        />
+      )}
 
-      <div className="card-single-body">
-        {card.image !== undefined && (
-          <ImageCarousel
-            images={slidesFor(images.slides, images.isLoading, images.isError)}
-            height={CAROUSEL_HEIGHT}
-            autoAdvance={false}
-            showControls
-          />
-        )}
-
-        <div className="card-single-meta">
-          <div className="card-single-titles">
-            <h3 className="card-single-name">{card.name}</h3>
-            <code className="card-single-id">{card.id}</code>
-          </div>
-          {card.metrics.length > 0 && (
-            <dl className="card-single-metrics">
-              {card.metrics.map((metric) => (
-                <div key={metric.label} className="card-single-metric">
-                  <dt className="card-single-metric-label">{metric.label}</dt>
-                  <dd className="card-single-metric-value mono">
-                    {metric.value === null ? "—" : metric.value.toLocaleString()}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-
-        {card.associations.length > 0 && (
-          <dl className="card-single-associations">
-            {card.associations.map((association) => (
-              <div key={association.label} className="card-single-association">
-                <dt>{association.label}</dt>
-                <dd>
-                  {association.to === undefined ? (
-                    association.name
-                  ) : (
-                    <Link to={association.to}>{association.name}</Link>
-                  )}
+      <div className="card-single-meta">
+        <code className="card-single-id">{card.id}</code>
+        {card.metrics.length > 0 && (
+          <dl className="card-single-metrics">
+            {card.metrics.map((metric) => (
+              <div key={metric.label} className="card-single-metric">
+                <dt className="card-single-metric-label">{metric.label}</dt>
+                <dd className="card-single-metric-value mono">
+                  {metric.value === null ? "—" : metric.value.toLocaleString()}
                 </dd>
               </div>
             ))}
           </dl>
         )}
-
-        <ChipSection heading="Actors" chips={card.cast} />
-        <ChipSection heading="Tags" chips={card.tags} />
       </div>
+
+      {card.associations.length > 0 && (
+        <dl className="card-single-associations">
+          {card.associations.map((association) => (
+            <div key={association.label} className="card-single-association">
+              <dt>{association.label}</dt>
+              <dd>
+                {association.to === undefined ? (
+                  association.name
+                ) : (
+                  <Link to={association.to}>{association.name}</Link>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <ChipSection heading="Actors" chips={card.cast} />
+      <ChipSection heading="Tags" chips={card.tags} />
 
       <footer className="card-single-foot">
         <button type="button" className="card-single-button" onClick={copy}>
@@ -125,65 +125,19 @@ export default function ActionCardRecord({
       </footer>
 
       <style>{`
-        .card-single {
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          margin-bottom: var(--space-md);
-          overflow: hidden;
-        }
-        .card-single-head {
-          align-items: center;
-          background: var(--color-bg-alt);
-          border-bottom: 1px solid var(--color-border);
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .card-single-kind {
-          color: var(--color-text-muted);
-          flex: 1;
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-        .card-single-tool {
-          color: var(--color-accent-light);
-          font-size: var(--text-caption);
-        }
-        .card-single-back,
-        .card-single-expand {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .card-single-body {
-          padding: var(--space-md);
-        }
         .card-single-meta {
           align-items: flex-start;
           display: flex;
           gap: var(--space-md);
+        }
+        :is(.image-carousel, .carousel-placeholder) + .card-single-meta {
           padding-top: var(--space-md);
-        }
-        .card-single-titles {
-          flex: 1;
-          min-width: 0;
-        }
-        .card-single-name {
-          color: var(--color-text);
-          font-size: 21px;
-          font-weight: var(--weight-semibold);
-          margin: 0;
         }
         .card-single-id {
           color: var(--color-text-faint);
+          flex: 1;
           font-size: var(--text-caption);
+          min-width: 0;
         }
         .card-single-metrics {
           display: flex;
@@ -235,7 +189,8 @@ export default function ActionCardRecord({
           border-top: 1px solid var(--color-border);
           display: flex;
           gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
+          margin-top: var(--space-md);
+          padding-top: var(--space-sm);
         }
         .card-single-button {
           background: none;
@@ -256,6 +211,6 @@ export default function ActionCardRecord({
           font-size: var(--text-caption);
         }
       `}</style>
-    </section>
+    </ActionCard>
   );
 }

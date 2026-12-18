@@ -89,8 +89,7 @@ describe("ActionCardRecord", () => {
     };
     renderCard(recordAction());
 
-    expect(screen.getByText("Action · Record")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Nightjar Sessions" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Nightjar Sessions" })).toBeInTheDocument();
     expect(screen.getByText("rec-1")).toBeInTheDocument();
     expect(screen.getByText("Views")).toBeInTheDocument();
     expect(screen.getByText("1,204")).toBeInTheDocument();
@@ -265,7 +264,7 @@ describe("ActionCardRecord", () => {
       )
     );
 
-    expect(screen.getByText("Action · Actor")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Marcus Vane" })).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(1);
     expect(screen.getByText("Clicks")).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
@@ -296,7 +295,7 @@ describe("ActionCardRecord", () => {
       )
     );
 
-    expect(screen.getByRole("heading", { name: "Tidewater" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Tidewater" })).toBeInTheDocument();
     expect(container.querySelector(".image-carousel")).toBeNull();
     expect(container.querySelector(".carousel-placeholder")).toBeNull();
     expect(screen.queryByText("Clicks")).not.toBeInTheDocument();
@@ -317,10 +316,37 @@ describe("ActionCardRecord", () => {
     expect(onBackToList).toHaveBeenCalledOnce();
   });
 
-  it("renders nothing for an action that is not a single-record tool", () => {
-    const { container } = renderCard(singleAction("search_records", {}, { items: [] }));
+  it("offers no way back without a handler to go back with", () => {
+    renderCard(recordAction());
 
-    expect(container.querySelector(".card-single")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to list" })).not.toBeInTheDocument();
+  });
+
+  it("reaches Back to list, then Expand, from the keyboard", async () => {
+    const user = userEvent.setup();
+    const onBackToList = vi.fn();
+    const onExpand = vi.fn();
+    render(
+      <MemoryRouter>
+        <ActionCardRecord action={recordAction()} onBackToList={onBackToList} onExpand={onExpand} />
+      </MemoryRouter>
+    );
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Back to list" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Expand" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onBackToList).toHaveBeenCalledOnce();
+    expect(onExpand).toHaveBeenCalledOnce();
+  });
+
+  it("renders nothing for an action that is not a single-record tool", () => {
+    renderCard(singleAction("search_records", {}, { items: [] }));
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 });
 

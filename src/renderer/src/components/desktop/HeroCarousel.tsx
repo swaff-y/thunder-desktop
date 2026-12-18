@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import type { ContentRecord } from "../../types";
+import { processedImageUrl, type ContentRecord } from "../../types";
 
 interface HeroCarouselProps {
   records: ContentRecord[];
@@ -26,13 +26,13 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
   if (!featured.length) return null;
 
   const current = featured[currentIndex];
-  const imageUrl = current.images?.[0]?.url;
+  const imageUrl = processedImageUrl(current);
 
   return (
     <div className="hero-carousel">
       <div
         className="hero-backdrop"
-        style={{ backgroundImage: imageUrl ? `url(${imageUrl})` : "none" }}
+        style={{ backgroundImage: imageUrl ? `url(${JSON.stringify(imageUrl)})` : "none" }}
       />
       <div className="hero-content">
         <h1 className="hero-title">{current.name}</h1>

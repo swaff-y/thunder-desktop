@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { IoListOutline, IoCloseCircleOutline } from "react-icons/io5";
 import { useCart } from "../../hooks/useCart";
+import { processedImageUrl } from "../../types";
 
 export default function CartDropdown() {
   const [open, setOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function CartDropdown() {
           ) : (
             <ul className="cart-list">
               {items.map((item) => {
-                const thumbUrl = item.images?.[0]?.url;
+                const thumbUrl = processedImageUrl(item);
                 return (
                   <li key={item.id} className="cart-item">
                     <div className="cart-item-thumb">

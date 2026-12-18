@@ -1,5 +1,4 @@
 import { ipcRenderer } from 'electron'
-import { THUNDER_BROWSER_PARTITION } from '../shared/browser'
 import type {
   Capabilities,
   ChatAction,
@@ -16,7 +15,6 @@ import type {
 } from '@swaff-y/thunder-core/headless'
 import type { ThunderSettings } from '../shared/settings'
 
-export { THUNDER_BROWSER_PARTITION }
 export type { ThunderSettings }
 export type {
   // TD-072: the model the summary line names, and what a turn spent.
@@ -99,68 +97,11 @@ export const THUNDER_IPC_CHANNELS = {
 
   /**
    * TD-021: routes a URL to the OS default handler via `shell.openExternal`,
-   * gated by an allowlist in `main/ipc/shell.ts`. Used by the embedded
-   * `<webview>` for `mailto:`/`tel:` links the user clicks inside a page.
+   * gated by an allowlist in `main/ipc/shell.ts`.
    */
   shellOpenExternal: 'thunder:shell:open-external',
 
   shellOpenInHaloBrowser: 'thunder:shell:open-in-halo-browser',
-
-  /**
-   * TD-022: video-asset detection on the embedded browser session.
-   * `browserAssetDetected` is a one-way main → renderer push fired
-   * from the partition's `webRequest.onResponseStarted` listener;
-   * `browserAssetsGetCurrent` lets the renderer reconcile its list on
-   * mount / tab re-entry without waiting for the next detection.
-   * Handlers in `main/ipc/browser-detect.ts`.
-   */
-  browserAssetDetected: 'thunder:browser:asset-detected',
-  browserAssetsGetCurrent: 'thunder:browser:assets:get-current',
-
-  /**
-   * TD-024: browser-tab download manager. `start` / `cancel` /
-   * `showInFolder` are renderer → main invokes; `progress` /
-   * `complete` are one-way main → renderer pushes (mirroring the
-   * halo-desktop updater fan-out). Handlers in
-   * `main/ipc/browser-download.ts`.
-   */
-  browserDownloadStart: 'thunder:browser:download:start',
-  browserDownloadCancel: 'thunder:browser:download:cancel',
-  browserDownloadShowInFolder: 'thunder:browser:download:show-in-folder',
-  browserDownloadProgress: 'thunder:browser:download:progress',
-  browserDownloadComplete: 'thunder:browser:download:complete',
-
-  /**
-   * TD-035: wipe the embedded browser's partition (cookies,
-   * localStorage, session storage, cache) and the in-memory detection
-   * state on logout so a different user's login session can't see the
-   * previous one's pages, sessions, or detections. Handler in
-   * `main/ipc/browser-detect.ts`.
-   */
-  browserSessionClear: 'thunder:browser:session:clear',
-
-  /**
-   * TD-047: native context menu for the embedded Browser tab. Renderer
-   * forwards the webview's `context-menu` params; main gates on
-   * partition, builds an Electron `Menu` and pops it. "Save image"
-   * reuses the TD-024 download pipeline so the image lands in the same
-   * downloads drawer as a detected asset. TD-091: the invoke resolves
-   * with the item the user chose, because "Open link in new tab" is
-   * the renderer's to carry out — the tab strip lives there. Handler in
-   * `main/ipc/browser-context-menu.ts`.
-   */
-  browserContextMenuShow: 'thunder:browser:context-menu:show',
-
-  /**
-   * TD-026: native dialog bridge. `openDirectory` drives the folder
-   * picker behind Settings' "Choose…" button and probes the chosen
-   * folder for writability before returning. `showItemInFolder`
-   * reveals a path in the OS file manager — used by the downloads
-   * surface to "Show in Finder" a completed file. Handlers in
-   * `main/ipc/dialog.ts`.
-   */
-  dialogOpenDirectory: 'thunder:dialog:open-directory',
-  dialogShowItemInFolder: 'thunder:dialog:show-item-in-folder',
 
   /**
    * TD-054: the AI chat. `ask`, `cancel` and `clear` are renderer → main
@@ -231,14 +172,6 @@ export const THUNDER_ALLOWLIST: ReadonlyArray<string> = [
   THUNDER_IPC_CHANNELS.settingsGetAll,
   THUNDER_IPC_CHANNELS.shellOpenExternal,
   THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser,
-  THUNDER_IPC_CHANNELS.browserAssetsGetCurrent,
-  THUNDER_IPC_CHANNELS.browserDownloadStart,
-  THUNDER_IPC_CHANNELS.browserDownloadCancel,
-  THUNDER_IPC_CHANNELS.browserDownloadShowInFolder,
-  THUNDER_IPC_CHANNELS.browserSessionClear,
-  THUNDER_IPC_CHANNELS.browserContextMenuShow,
-  THUNDER_IPC_CHANNELS.dialogOpenDirectory,
-  THUNDER_IPC_CHANNELS.dialogShowItemInFolder,
   THUNDER_IPC_CHANNELS.chatAsk,
   THUNDER_IPC_CHANNELS.chatCancel,
   THUNDER_IPC_CHANNELS.chatClear,
@@ -317,109 +250,6 @@ export type ThunderBiometricUnlockResult =
   | { ok: false; failure: 'refused'; message: string }
 
 /**
- * TD-022: shape of the event the main process pushes whenever the
- * embedded browser receives a response that matches the video-asset
- * detection rules. `sizeBytes` is forwarded from `Content-Length`
- * when the server sends it; chunked responses (HLS manifests over
- * h2, signed-url APIs) often omit it, so consumers must treat it as
- * optional rather than implementing a "size unknown" sentinel.
- */
-export interface ThunderAssetDetectedPayload {
-  id: string
-  /**
-   * TD-089: which webview saw it. The subscription is partition-wide, so
-   * with several browser tabs open every one of them receives every
-   * other one's detections; this is what lets a tab keep only its own.
-   */
-  webContentsId: number
-  pageUrl: string
-  assetUrl: string
-  mimeType: string
-  sizeBytes?: number
-  detectedAt: number
-}
-
-/**
- * TD-024: payloads emitted by the main-process download manager.
- * `progress` is throttled to ≤4 events/sec per item; `complete` fires
- * exactly once per started download (regardless of outcome).
- */
-export interface ThunderDownloadProgressPayload {
-  id: string
-  receivedBytes: number
-  totalBytes: number
-  state: 'progressing' | 'interrupted'
-}
-
-export interface ThunderDownloadCompletePayload {
-  id: string
-  state: 'completed' | 'cancelled' | 'interrupted'
-  savePath: string
-}
-
-/**
- * TD-047: shape the renderer forwards from the webview's `context-menu`
- * event. Only the fields the main-process handler needs are carried —
- * notably NOT `params.frame`, which is a live `WebFrameMain` and can't
- * survive IPC serialisation. `webContentsId` is the webview guest's id
- * (renderer obtains it via `webview.getWebContentsId()`); main uses it
- * to gate the menu to the Browser-tab partition.
- *
- * `mediaType` mirrors Electron's `ContextMenuParams.mediaType` union so
- * the type is self-documenting at every consumer — main's handler
- * narrows it with `=== 'image'` rather than treating it as an opaque
- * string.
- */
-export type ThunderContextMenuMediaType =
-  | 'none'
-  | 'image'
-  | 'audio'
-  | 'video'
-  | 'canvas'
-  | 'file'
-  | 'plugin'
-
-export interface ThunderBrowserContextMenuRequest {
-  webContentsId: number
-  mediaType: ThunderContextMenuMediaType
-  srcURL: string
-  pageURL: string
-  /**
-   * TD-091: `params.linkURL` — the link enclosing the node that was
-   * right-clicked, empty when there isn't one. Untrusted like every
-   * field here; main parses it and offers an item only for `http(s)`.
-   */
-  linkURL: string
-}
-
-/**
- * TD-091: what the user picked. `none` covers everything main finished
- * by itself ("Save image"), a dismissed menu, and a request that failed
- * a gate — the renderer has nothing different to do for any of them.
- * The `url` is main's re-serialised parse of `linkURL`, not the raw
- * string the renderer sent.
- */
-export type ThunderContextMenuResult =
-  | { action: 'open-in-new-tab'; url: string }
-  | { action: 'none' }
-
-/**
- * TD-026: result of `window.thunder.dialog.openDirectory()`.
- * Discriminated union so callers don't need a cast to use `path`:
- * the only variant carrying `path` is the success case.
- *
- * - `{ canceled: true }` — user dismissed the picker; settings unchanged.
- * - `{ canceled: false, error: 'not-writable' }` — the chosen folder
- *   failed the writability probe (e.g., `/System`); renderer should
- *   surface this and refuse to persist the value.
- * - `{ canceled: false, path }` — verified-writable absolute path.
- */
-export type ThunderOpenDirectoryResult =
-  | { canceled: true }
-  | { canceled: false; error: 'not-writable' }
-  | { canceled: false; path: string }
-
-/**
  * Typed IPC surface for `window.thunder`.
  */
 export interface ThunderApi {
@@ -464,66 +294,6 @@ export interface ThunderApi {
   shell: {
     openExternal: (url: string) => Promise<boolean>
     openInHaloBrowser: (url: string) => Promise<boolean>
-  }
-  dialog: {
-    openDirectory: () => Promise<ThunderOpenDirectoryResult>
-    showItemInFolder: (path: string) => Promise<void>
-  }
-  browser: {
-    /**
-     * Subscribe to detection events from the embedded browser session.
-     * Returns an unsubscribe function — call it on unmount to avoid
-     * a leaked listener (and a duplicate-event storm if the renderer
-     * remounts the Browser tab).
-     */
-    onAssetDetected: (callback: (payload: ThunderAssetDetectedPayload) => void) => () => void
-    /**
-     * Fetch the current page's accumulated detections for a webview,
-     * keyed by the webview's `webContents.id` (renderer obtains it via
-     * `webview.getWebContentsId()`). Used on mount and tab re-entry to
-     * avoid showing an empty list while waiting for the next event.
-     */
-    getCurrentAssets: (webContentsId: number) => Promise<ThunderAssetDetectedPayload[]>
-    /**
-     * TD-024: download manager for detected assets. `start` returns
-     * the id immediately (the download is in flight); progress and
-     * completion arrive via the `onProgress` / `onComplete`
-     * subscriptions, both of which return an unsubscribe function.
-     */
-    download: {
-      /**
-       * TD-046: `queued: true` means the main-process concurrency cap
-       * deferred the dispatch. Renderer should label the row "Queued"
-       * until the first progress event arrives (at which point the
-       * existing progress handler transitions to "Downloading").
-       */
-      start: (args: {
-        assetUrl: string
-        suggestedFilename: string
-      }) => Promise<{ id: string; queued: boolean }>
-      cancel: (args: { id: string }) => Promise<void>
-      showInFolder: (args: { id: string }) => Promise<void>
-      onProgress: (callback: (payload: ThunderDownloadProgressPayload) => void) => () => void
-      onComplete: (callback: (payload: ThunderDownloadCompletePayload) => void) => () => void
-    }
-    /**
-     * TD-035: wipe the persistent webview partition (cookies,
-     * localStorage, session storage, cache) and reset in-memory
-     * detection state. Called from `useAuth.logout` so the next user
-     * session can't see the previous session's data.
-     */
-    clearSession: () => Promise<void>
-    /**
-     * TD-047: ask main to pop the native context menu for the embedded
-     * Browser tab. Main validates the request (partition, mediaType,
-     * srcURL and linkURL schemes) and silently no-ops anything it
-     * doesn't recognise — there is no error surface back to the
-     * renderer. TD-091: resolves once the menu closes, with the item
-     * the renderer has to act on or `{ action: 'none' }`.
-     */
-    contextMenu: {
-      show: (request: ThunderBrowserContextMenuRequest) => Promise<ThunderContextMenuResult>
-    }
   }
   /**
    * TD-054: the AI chat. Main owns the turn — the renderer sends a
@@ -617,52 +387,6 @@ export const thunderApi: ThunderApi = {
   shell: {
     openExternal: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenExternal, url),
     openInHaloBrowser: (url) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.shellOpenInHaloBrowser, url)
-  },
-  dialog: {
-    openDirectory: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.dialogOpenDirectory),
-    showItemInFolder: (path) =>
-      ipcRenderer.invoke(THUNDER_IPC_CHANNELS.dialogShowItemInFolder, { path })
-  },
-  browser: {
-    onAssetDetected: (callback) => {
-      // Wrap rather than passing `callback` directly to `ipcRenderer.on`
-      // so the unsubscribe closure references the same function instance
-      // we registered — `ipcRenderer.removeListener` is identity-based.
-      const handler = (_event: unknown, payload: ThunderAssetDetectedPayload): void =>
-        callback(payload)
-      ipcRenderer.on(THUNDER_IPC_CHANNELS.browserAssetDetected, handler)
-      return (): void => {
-        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.browserAssetDetected, handler)
-      }
-    },
-    getCurrentAssets: (webContentsId) =>
-      ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserAssetsGetCurrent, webContentsId),
-    download: {
-      start: (args) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserDownloadStart, args),
-      cancel: (args) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserDownloadCancel, args),
-      showInFolder: (args) =>
-        ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserDownloadShowInFolder, args),
-      onProgress: (callback) => {
-        const handler = (_event: unknown, payload: ThunderDownloadProgressPayload): void =>
-          callback(payload)
-        ipcRenderer.on(THUNDER_IPC_CHANNELS.browserDownloadProgress, handler)
-        return (): void => {
-          ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.browserDownloadProgress, handler)
-        }
-      },
-      onComplete: (callback) => {
-        const handler = (_event: unknown, payload: ThunderDownloadCompletePayload): void =>
-          callback(payload)
-        ipcRenderer.on(THUNDER_IPC_CHANNELS.browserDownloadComplete, handler)
-        return (): void => {
-          ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.browserDownloadComplete, handler)
-        }
-      }
-    },
-    clearSession: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserSessionClear),
-    contextMenu: {
-      show: (request) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.browserContextMenuShow, request)
-    }
   },
   chat: {
     ask: (request) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatAsk, request),

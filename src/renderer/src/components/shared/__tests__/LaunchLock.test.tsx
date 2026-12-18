@@ -1,7 +1,7 @@
 /**
  * TD-094: the launch gate's screen, and the one structural guarantee that
  * matters — nothing mounts behind it. A lock with the app rendered (and
- * querying, and running an embedded webview) underneath is decoration.
+ * querying) underneath is decoration.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";

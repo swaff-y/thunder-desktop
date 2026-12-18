@@ -3,8 +3,7 @@
  *
  * Mirrors halo-desktop's updater fan-out: prefer the focused window,
  * but fall back to the first available so events still land if the user
- * clicked away — onto a video player mid-download, or off Home while a
- * chat turn is still running.
+ * clicked away, such as off Home while a chat turn is still running.
  */
 
 import { BrowserWindow } from 'electron'

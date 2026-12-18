@@ -26,7 +26,6 @@ import {
 
 const DEFAULTS: ThunderSettings = {
   apiUrl: 'https://halo.example/dev/',
-  downloadFolder: '/tmp/Thunder',
   contextUrl: 'https://thunder-context.example/v1',
   chatEnabled: false,
   requireTouchIdOnLaunch: false,
@@ -66,7 +65,7 @@ describe('settings-io (TD-018)', () => {
     writeFileSync(path, JSON.stringify({ apiUrl: '' }))
     const settings = readSettings(path, DEFAULTS)
     expect(settings.apiUrl).toBe(DEFAULTS.apiUrl)
-    expect(settings.downloadFolder).toBe(DEFAULTS.downloadFolder)
+    expect(settings.contextUrl).toBe(DEFAULTS.contextUrl)
   })
 
   // ─── Round-trip ───────────────────────────────────────────────────
@@ -75,17 +74,26 @@ describe('settings-io (TD-018)', () => {
     const settings: ThunderSettings = {
       ...DEFAULTS,
       apiUrl: 'https://staging.halo.example/',
-      downloadFolder: '/Users/test/Downloads/Thunder',
-      userAgent: 'CustomUA/1.0'
+      chatEnabled: true
     }
     writeSettingsFile(path, settings)
     expect(readSettings(path, DEFAULTS)).toEqual(settings)
   })
 
-  it('omits userAgent from the read result when it was never set and defaults have none', () => {
-    writeSettingsFile(path, DEFAULTS)
+  // TD-111: the embedded browser was the only reader of these two keys.
+  it('loads a file that still has downloadFolder and userAgent, and drops both', () => {
+    writeFileSync(
+      path,
+      JSON.stringify({
+        apiUrl: 'https://staging.halo.example/',
+        downloadFolder: '/Users/test/Downloads/Thunder',
+        userAgent: 'CustomUA/1.0'
+      })
+    )
     const settings = readSettings(path, DEFAULTS)
-    expect(settings.userAgent).toBeUndefined()
+    expect(settings.apiUrl).toBe('https://staging.halo.example/')
+    expect(settings).not.toHaveProperty('downloadFolder')
+    expect(settings).not.toHaveProperty('userAgent')
   })
 
   // ─── Per-key getters / setters ────────────────────────────────────
@@ -96,22 +104,18 @@ describe('settings-io (TD-018)', () => {
   })
 
   it('setSetting updates a single key without clobbering the others', () => {
-    writeSettingsFile(path, {
-      ...DEFAULTS,
-      apiUrl: 'https://a/',
-      downloadFolder: '/Users/test/Downloads/Thunder'
-    })
+    writeSettingsFile(path, { ...DEFAULTS, apiUrl: 'https://a/', chatEnabled: true })
     setSetting(path, DEFAULTS, 'apiUrl', 'https://b/')
     const after = readSettings(path, DEFAULTS)
     expect(after.apiUrl).toBe('https://b/')
-    expect(after.downloadFolder).toBe('/Users/test/Downloads/Thunder')
+    expect(after.chatEnabled).toBe(true)
   })
 
   it('writeSettings merges a partial over the existing record', () => {
     writeSettingsFile(path, DEFAULTS)
     const next = writeSettings(path, DEFAULTS, { apiUrl: 'https://merged/' })
     expect(next.apiUrl).toBe('https://merged/')
-    expect(next.downloadFolder).toBe(DEFAULTS.downloadFolder)
+    expect(next.contextUrl).toBe(DEFAULTS.contextUrl)
   })
 
   // ─── ensureSettingsFile ───────────────────────────────────────────
@@ -124,8 +128,7 @@ describe('settings-io (TD-018)', () => {
   it('ensureSettingsFile leaves a valid existing file alone', () => {
     const existing: ThunderSettings = {
       ...DEFAULTS,
-      apiUrl: 'https://existing/',
-      downloadFolder: '/Users/test/Downloads/Thunder'
+      apiUrl: 'https://existing/'
     }
     writeSettingsFile(path, existing)
     ensureSettingsFile(path, DEFAULTS)
@@ -390,8 +393,7 @@ describe('settings-io (TD-018)', () => {
     const LEGACY_PROD = LEGACY_PROD_API_URL
     const PROD: ThunderSettings = {
       ...DEFAULTS,
-      apiUrl: DEFAULT_API_URL,
-      downloadFolder: '/tmp/Thunder'
+      apiUrl: DEFAULT_API_URL
     }
 
     it('rewrites apiUrl to defaults.apiUrl when the stored value is the legacy prod URL', () => {
@@ -427,21 +429,11 @@ describe('settings-io (TD-018)', () => {
       expect(readFileSync(path, 'utf-8')).toBe(firstMtime)
     })
 
-    it('preserves other fields (downloadFolder, userAgent) while rewriting apiUrl', () => {
-      writeSettingsFile(path, {
-        ...DEFAULTS,
-        apiUrl: LEGACY,
-        downloadFolder: '/Users/test/Downloads/Thunder',
-        userAgent: 'CustomUA/1.0'
-      })
+    it('preserves other fields while rewriting apiUrl', () => {
+      writeSettingsFile(path, { ...DEFAULTS, apiUrl: LEGACY, chatEnabled: true })
       migrateSetting(path, PROD, 'apiUrl', [LEGACY])
       const raw = JSON.parse(readFileSync(path, 'utf-8')) as ThunderSettings
-      expect(raw).toEqual({
-        ...DEFAULTS,
-        apiUrl: PROD.apiUrl,
-        downloadFolder: '/Users/test/Downloads/Thunder',
-        userAgent: 'CustomUA/1.0'
-      })
+      expect(raw).toEqual({ ...DEFAULTS, apiUrl: PROD.apiUrl, chatEnabled: true })
     })
 
     it('no-ops when the settings file is missing', () => {
@@ -461,7 +453,7 @@ describe('settings-io (TD-018)', () => {
     })
 
     it('no-ops when the stored apiUrl is not a string (defensive)', () => {
-      writeFileSync(path, JSON.stringify({ apiUrl: 42, downloadFolder: '/tmp' }))
+      writeFileSync(path, JSON.stringify({ apiUrl: 42 }))
       migrateSetting(path, PROD, 'apiUrl', [LEGACY])
       // File untouched — readSettings will fall back to defaults at
       // the next read regardless.
@@ -557,12 +549,27 @@ describe('settings-io (TD-018)', () => {
       expect(raw.contextUrl).toBe(DEFAULTS.contextUrl)
     })
 
+    it('removes the downloadFolder and userAgent keys the Browser tab left behind (TD-111)', () => {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          apiUrl: legacyFile.apiUrl,
+          downloadFolder: '/tmp/Thunder',
+          userAgent: 'CustomUA/1.0'
+        })
+      )
+      dropRetiredSettings(path, DEFAULTS)
+      const raw = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+      expect(raw).not.toHaveProperty('downloadFolder')
+      expect(raw).not.toHaveProperty('userAgent')
+      expect(raw.apiUrl).toBe(legacyFile.apiUrl)
+    })
+
     it('keeps the settings the user actually chose', () => {
       writeFileSync(path, JSON.stringify(legacyFile))
       dropRetiredSettings(path, DEFAULTS)
       const raw = JSON.parse(readFileSync(path, 'utf-8')) as ThunderSettings
       expect(raw.apiUrl).toBe(legacyFile.apiUrl)
-      expect(raw.downloadFolder).toBe(legacyFile.downloadFolder)
       expect(raw.chatEnabled).toBe(true)
     })
 

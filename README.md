@@ -1,6 +1,6 @@
 # Thunder Desktop
 
-Desktop view layer for the [Halo](https://github.com/swaff-y/halo) REST API. Mirrors [web-thunder](https://github.com/swaff-y/web-thunder) one-to-one, plus an embedded **Browser** tab that detects and downloads video assets from arbitrary web pages.
+Desktop view layer for the [Halo](https://github.com/swaff-y/halo) REST API. Mirrors [web-thunder](https://github.com/swaff-y/web-thunder) one-to-one.
 
 ## Status
 

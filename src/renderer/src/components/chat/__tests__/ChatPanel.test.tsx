@@ -12,7 +12,6 @@ import {
   type TurnUsage,
 } from "@swaff-y/thunder-core";
 import ChatPanel from "../ChatPanel";
-import { BrowserNavProvider } from "../../../browser/BrowserNavContext";
 import {
   answer,
   chartAction,
@@ -41,11 +40,9 @@ const cancelRequest = vi.fn();
 function renderPanel(send: ChatSend) {
   return render(
     <MemoryRouter>
-      <BrowserNavProvider>
-        <ChatProvider send={send} cancelRequest={cancelRequest}>
-          <ChatPanel />
-        </ChatProvider>
-      </BrowserNavProvider>
+      <ChatProvider send={send} cancelRequest={cancelRequest}>
+        <ChatPanel />
+      </ChatProvider>
     </MemoryRouter>
   );
 }
@@ -886,15 +883,13 @@ describe("ChatPanel greeting", () => {
   function renderWithGreeting(send: ChatSend, greeting?: Greeting) {
     return render(
       <MemoryRouter>
-        <BrowserNavProvider>
-          <ChatProvider
-            send={send}
-            cancelRequest={cancelRequest}
-            loadCapabilities={async () => ({ chat_enabled: true, tools: [], greeting })}
-          >
-            <ChatPanel />
-          </ChatProvider>
-        </BrowserNavProvider>
+        <ChatProvider
+          send={send}
+          cancelRequest={cancelRequest}
+          loadCapabilities={async () => ({ chat_enabled: true, tools: [], greeting })}
+        >
+          <ChatPanel />
+        </ChatProvider>
       </MemoryRouter>
     );
   }
@@ -955,15 +950,13 @@ describe("ChatPanel greeting", () => {
     }));
     render(
       <MemoryRouter>
-        <BrowserNavProvider>
-          <ChatProvider
-            send={vi.fn(async () => answer("Mandy"))}
-            cancelRequest={cancelRequest}
-            loadCapabilities={loadCapabilities}
-          >
-            <ChatPanel />
-          </ChatProvider>
-        </BrowserNavProvider>
+        <ChatProvider
+          send={vi.fn(async () => answer("Mandy"))}
+          cancelRequest={cancelRequest}
+          loadCapabilities={loadCapabilities}
+        >
+          <ChatPanel />
+        </ChatProvider>
       </MemoryRouter>
     );
 

@@ -49,19 +49,13 @@ function settingsPath(): string {
   return cachedPath
 }
 
-/**
- * Single source of truth for the shipped defaults. Exported because
- * `browser-download.ts` reads settings through the same file and would
- * otherwise keep its own copy — a drift trap now that TD-052 has taken
- * the record past two fields.
- */
+/** Single source of truth for the shipped defaults. */
 export function defaults(): ThunderSettings {
   if (cachedDefaults === null) {
     cachedDefaults = {
       // TD-060: dev backend for unpackaged runs unless `-prod` was
       // passed; packaged builds are always prod.
       apiUrl: resolveDefaultApiUrl({ isPackaged: app.isPackaged, argv: process.argv }),
-      downloadFolder: join(app.getPath('downloads'), 'Thunder'),
       // TD-065: paired with `apiUrl` — thunder-context forwards the
       // caller's Halo token, so a dev API URL with a prod context URL is
       // a 401 on every question.
@@ -142,16 +136,8 @@ function isBoolean(value: unknown): boolean {
 // Booleans must accept `false` — a truthiness or length check would
 // reject the chat toggle's off state outright. Strings must be
 // non-empty.
-//
-// `userAgent` is optional in the schema, but "absent" means the key
-// isn't present at all — IPC drops `undefined` arguments anyway, so we
-// don't try to support `set('userAgent', undefined)` as a clear path. A
-// dedicated `settings:clear` channel would be the right shape if that's
-// ever needed.
 const FIELD_VALIDATORS: Record<keyof ThunderSettings, (value: unknown) => boolean> = {
   apiUrl: isNonEmptyString,
-  downloadFolder: isNonEmptyString,
-  userAgent: isNonEmptyString,
   contextUrl: (value) => isNonEmptyString(value) && isValidHttpUrl(value),
   chatEnabled: isBoolean,
   requireTouchIdOnLaunch: isBoolean,

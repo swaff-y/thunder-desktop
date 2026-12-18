@@ -54,7 +54,7 @@ describe("viewForPath", () => {
     expect(viewForPath("/franchises")).toEqual({ kind: "list", type: "franchise" });
   });
 
-  it.each(["/", "/stats", "/browser", "/multi-watch", "/login"])(
+  it.each(["/", "/stats", "/multi-watch", "/login"])(
     "has nothing to say about %s",
     (pathname) => {
       expect(viewForPath(pathname)).toBeNull();

@@ -4,8 +4,7 @@ import { useAuth } from "../../hooks/useAuth";
 
 /**
  * TD-094: the launch gate's screen. Rendered in place of the router tree,
- * so nothing mounts behind it — no layout, no embedded browser, no
- * queries.
+ * so nothing mounts behind it — no layout, no queries.
  *
  * It is a lock, not a credential: the session is on disk either way and
  * `safeStorage` is not biometric-bound, so this stops someone who picks

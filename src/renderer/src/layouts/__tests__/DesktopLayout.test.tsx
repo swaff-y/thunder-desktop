@@ -1,18 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import DesktopLayout from '../DesktopLayout'
-import { useOpenInBrowserTab } from '../../browser/BrowserNavContext'
 
 // The layout's own wiring is what's under test, so everything it mounts
 // beside the drawer is stubbed down to the one seam each one provides.
+let chatEnabled = true
+
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => ({ logout: vi.fn() })
 }))
 
 vi.mock('../../hooks/useSettings', () => ({
-  useChatEnabled: () => true
+  useChatEnabled: () => chatEnabled
 }))
 
 vi.mock('../../components/desktop/Sidebar', () => ({
@@ -27,54 +28,97 @@ vi.mock('../../components/desktop/TopBar', () => ({
   )
 }))
 
-vi.mock('../../browser/BrowserPage', () => ({
+vi.mock('../../components/chat/ChatPanel', () => ({
+  COMPOSER_INPUT_ID: 'chat-composer',
   default: () => null
 }))
 
 vi.mock('../../pages/Watch', () => ({
-  default: () => null
+  default: ({ id }: { id: string }) => <p>Watching {id}</p>
 }))
 
-// Stands in for a TD-077 web image tile: the one thing it does is what a
-// tile does — hand a stranger's URL to `openInBrowserTab`.
-vi.mock('../../components/chat/ChatPanel', () => ({
-  COMPOSER_INPUT_ID: 'chat-composer',
-  default: function TileStub(): React.JSX.Element {
-    const openInBrowserTab = useOpenInBrowserTab()
+function Navigation(): React.JSX.Element {
+  const navigate = useNavigate()
 
-    function handleClick(): void {
-      openInBrowserTab('https://example.com/cat.gif')
-    }
-
-    return (
-      <button type="button" onClick={handleClick}>
-        Open image
-      </button>
-    )
+  function handleWatch(): void {
+    navigate('/watch/7')
   }
-}))
 
-function CurrentPath(): React.JSX.Element {
-  return <p data-testid="path">{useLocation().pathname}</p>
+  function handleHome(): void {
+    navigate('/')
+  }
+
+  return (
+    <>
+      <button type="button" onClick={handleWatch}>
+        Go to watch
+      </button>
+      <button type="button" onClick={handleHome}>
+        Go home
+      </button>
+    </>
+  )
+}
+
+function Layout(): React.JSX.Element {
+  return (
+    <MemoryRouter initialEntries={['/']}>
+      <Navigation />
+      <DesktopLayout>
+        <p>Page</p>
+      </DesktopLayout>
+    </MemoryRouter>
+  )
 }
 
 describe('DesktopLayout', () => {
-  it('closes the chat drawer when a web image asks for the Browser tab', async () => {
-    const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <DesktopLayout>
-          <CurrentPath />
-        </DesktopLayout>
-      </MemoryRouter>
-    )
+  beforeEach(() => {
+    chatEnabled = true
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(screen.getByRole('dialog', { name: 'Catalogue chat' })).toBeInTheDocument()
+  describe('Watch', () => {
+    it('stays mounted but hidden after leaving the watch route, and shows again on return', async () => {
+      const user = userEvent.setup()
+      render(<Layout />)
 
-    await user.click(screen.getByRole('button', { name: 'Open image' }))
+      await user.click(screen.getByRole('button', { name: 'Go to watch' }))
+      expect(screen.getByText('Watching 7')).toBeVisible()
 
-    expect(screen.queryByRole('dialog', { name: 'Catalogue chat' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('path')).toHaveTextContent('/browser')
+      await user.click(screen.getByRole('button', { name: 'Go home' }))
+      expect(screen.getByText('Watching 7')).toBeInTheDocument()
+      expect(screen.getByText('Watching 7')).not.toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Go to watch' }))
+      expect(screen.getByText('Watching 7')).toBeVisible()
+    })
+  })
+
+  describe('chat drawer', () => {
+    it('opens from Ask and closes from Close', async () => {
+      const user = userEvent.setup()
+      render(<Layout />)
+      expect(screen.queryByRole('dialog', { name: 'Catalogue chat' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Ask' }))
+      expect(screen.getByRole('dialog', { name: 'Catalogue chat' })).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog', { name: 'Catalogue chat' })).not.toBeInTheDocument()
+    })
+
+    it('closes when chat is turned off and stays closed when it is turned back on', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<Layout />)
+      await user.click(screen.getByRole('button', { name: 'Ask' }))
+      expect(screen.getByRole('dialog', { name: 'Catalogue chat' })).toBeInTheDocument()
+
+      chatEnabled = false
+      rerender(<Layout />)
+      expect(screen.queryByRole('dialog', { name: 'Catalogue chat' })).not.toBeInTheDocument()
+
+      chatEnabled = true
+      rerender(<Layout />)
+      expect(screen.queryByRole('dialog', { name: 'Catalogue chat' })).not.toBeInTheDocument()
+    })
   })
 })

@@ -24,8 +24,6 @@ export const OPEN_SETTINGS_EVENT = "thunder:open-settings";
 
 interface FormState {
   apiUrl: string;
-  downloadFolder: string;
-  userAgent: string;
   contextUrl: string;
   chatEnabled: boolean;
   requireTouchIdOnLaunch: boolean;
@@ -33,8 +31,6 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   apiUrl: "",
-  downloadFolder: "",
-  userAgent: "",
   contextUrl: "",
   chatEnabled: false,
   requireTouchIdOnLaunch: false,
@@ -74,7 +70,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
   const [savedTheme, setSavedTheme] = useState<ThemePreference>(preference);
   const [form, setForm] = useState<FormState>(initial);
   const [urlError, setUrlError] = useState<string>("");
-  const [folderError, setFolderError] = useState<string>("");
   const [contextUrlError, setContextUrlError] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string>("");
@@ -83,7 +78,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
   useEffect(() => {
     if (!show) return;
     setUrlError("");
-    setFolderError("");
     setContextUrlError("");
     setNotice("");
     let cancelled = false;
@@ -94,8 +88,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
       if (cancelled || !settings) return;
       const next: FormState = {
         apiUrl: settings.apiUrl ?? "",
-        downloadFolder: settings.downloadFolder ?? "",
-        userAgent: settings.userAgent ?? "",
         contextUrl: settings.contextUrl ?? "",
         chatEnabled: settings.chatEnabled ?? false,
         requireTouchIdOnLaunch: settings.requireTouchIdOnLaunch ?? false,
@@ -127,8 +119,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
     const apiUrlChanged = form.apiUrl !== initial.apiUrl;
     try {
       await saveIfChanged("apiUrl", form.apiUrl, initial.apiUrl);
-      await saveIfChanged("downloadFolder", form.downloadFolder, initial.downloadFolder);
-      await saveIfChanged("userAgent", form.userAgent, initial.userAgent);
       await saveIfChanged("contextUrl", contextUrl, initial.contextUrl);
       await saveIfChanged("chatEnabled", form.chatEnabled, initial.chatEnabled);
       await saveIfChanged(
@@ -197,21 +187,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
     setForm((f) => ({ ...f, contextUrl: value }));
   };
 
-  const handleChooseFolder = async () => {
-    setFolderError("");
-    try {
-      const result = await window.thunder.dialog.openDirectory();
-      if (result.canceled) return;
-      if ("error" in result) {
-        setFolderError("That folder isn't writable. Pick another.");
-        return;
-      }
-      setForm((f) => ({ ...f, downloadFolder: result.path }));
-    } catch (err) {
-      setFolderError(err instanceof Error ? err.message : "Failed to open folder picker.");
-    }
-  };
-
   return (
     <Modal show={show} onHide={handleCancel} centered>
       <Modal.Header closeButton>
@@ -242,34 +217,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
             {urlError && (
               <Form.Control.Feedback type="invalid">{urlError}</Form.Control.Feedback>
             )}
-          </Form.Group>
-
-          <Form.Group className="mb-3">
-            <Form.Label>Download Folder</Form.Label>
-            <div className="settings-folder-row">
-              <Form.Control
-                type="text"
-                value={form.downloadFolder}
-                readOnly
-                isInvalid={Boolean(folderError)}
-              />
-              <Button variant="secondary" onClick={handleChooseFolder} type="button">
-                Choose…
-              </Button>
-              {folderError && (
-                <Form.Control.Feedback type="invalid">{folderError}</Form.Control.Feedback>
-              )}
-            </div>
-          </Form.Group>
-
-          <Form.Group className="mb-3">
-            <Form.Label>User-Agent override</Form.Label>
-            <Form.Control
-              type="text"
-              value={form.userAgent}
-              onChange={(e) => setForm((f) => ({ ...f, userAgent: e.target.value }))}
-              placeholder="Leave blank to use webview default"
-            />
           </Form.Group>
 
           <fieldset className="settings-section">
@@ -341,19 +288,6 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
       </Modal.Footer>
 
       <style>{`
-        .settings-folder-row {
-          display: flex;
-          gap: var(--space-sm);
-        }
-        .settings-folder-row .form-control {
-          flex: 1;
-        }
-        .settings-folder-row .invalid-feedback {
-          /* Force the feedback element onto its own row beneath the
-             input + button rather than wedging between them in the
-             flex layout. */
-          flex-basis: 100%;
-        }
         .settings-section {
           border: 1px solid var(--color-border);
           border-radius: var(--radius-sm);

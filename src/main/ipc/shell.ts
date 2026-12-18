@@ -1,15 +1,12 @@
 /**
- * TD-021: renderer → main bridge for `shell.openExternal`. The
- * embedded `<webview>` in the Browser tab catches `new-window` events
- * for non-`http(s)` URLs (`mailto:`, `tel:`, etc.) and asks main to
- * hand them to the OS. The renderer never touches `electron.shell`
- * directly — every URL passes through {@link openExternalIfAllowed}'s
- * allowlist so a compromised page can't drive arbitrary local handlers
- * (`file:`, `javascript:`, `chrome:`).
+ * TD-021: renderer → main bridge for `shell.openExternal`. The renderer
+ * never touches `electron.shell` directly — every URL passes through
+ * {@link openExternalIfAllowed}'s allowlist so a compromised page can't
+ * drive arbitrary local handlers (`file:`, `javascript:`, `chrome:`).
  *
- * Lifted from halo-desktop's `window.ts`; the allowlist is broader
- * here because this path serves user-clicked links inside the embedded
- * browser and chat answers, where `mailto:`/`tel:` are legitimate.
+ * Lifted from halo-desktop's `window.ts`; the allowlist is broader here
+ * because this path serves user-clicked links in chat answers, where
+ * `mailto:`/`tel:` are legitimate.
  * TD-107: the main window's own window-open handler shares it, so a
  * middle-clicked link reaches the OS under the same rules as a click.
  */

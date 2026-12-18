@@ -1,5 +1,7 @@
 # Thunder Desktop — Plan
 
+> The Browser tab described here was removed in TD-111 and now lives in halo-browser.
+
 A native desktop app that mirrors [web-thunder](../web-thunder/) one-to-one as the view layer for the [halo](../halo/) REST API, with one extra capability the web app cannot offer: an embedded web **Browser** tab that detects video assets on visited pages and downloads them to a folder on disk.
 
 Modelled on [halo-desktop](../halo-desktop/) for shell, build, and IPC patterns. UI, theme, routing, and component code lift verbatim from web-thunder.

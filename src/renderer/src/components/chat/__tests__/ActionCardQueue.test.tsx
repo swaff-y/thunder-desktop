@@ -61,7 +61,17 @@ function record(id: string, name: string): ContentRecord {
   return {
     id,
     name,
-    actors: [{ id: `a-${id}`, name: "Mara Vale" }],
+    actors: [
+      {
+        id: `a-${id}`,
+        name: "Mara Vale",
+        url: null,
+        imageKey: `a-${id}`,
+        imageVersion: 1,
+        gender: null,
+        nationality: null,
+      },
+    ],
     tags: [],
     images: [],
   };

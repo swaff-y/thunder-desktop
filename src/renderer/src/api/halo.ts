@@ -5,7 +5,8 @@ import type {
   PaginatedResponse,
   CategoryItem,
   ContentRecord,
-  RecordRef,
+  ActorRef,
+  AvatarRef,
   EntityDetail,
   LoginResponse,
   StatsEntityType,
@@ -30,8 +31,8 @@ interface PaginationParams {
 }
 
 type HaloRecord = Omit<ContentRecord, "actors" | "tags"> & {
-  actors: RecordRef[] | null;
-  tags: RecordRef[] | null;
+  actors: ActorRef[] | null;
+  tags: AvatarRef[] | null;
 };
 
 function parseRecord(raw: HaloRecord): ContentRecord {

@@ -1,4 +1,4 @@
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { fetchEntity } from "../api/halo";
 import { useAuth } from "./useAuth";
 
@@ -14,12 +14,4 @@ export function useEntity(entityType: string, id: string, enabled = true) {
   const { isAuthenticated } = useAuth();
 
   return useQuery(entityQuery(entityType, id, enabled && isAuthenticated));
-}
-
-export function useEntities(entityType: string, ids: string[]) {
-  const { isAuthenticated } = useAuth();
-
-  return useQueries({
-    queries: ids.map((id) => entityQuery(entityType, id, isAuthenticated)),
-  });
 }

@@ -20,7 +20,17 @@ vi.mock("../../../hooks/useAuth", () => ({
 const record: ContentRecord = {
   id: "r-1",
   name: "Harbour Chase",
-  actors: [{ id: "a1", name: "Anna" }],
+  actors: [
+    {
+      id: "a1",
+      name: "Anna",
+      url: null,
+      imageKey: "a1",
+      imageVersion: 1,
+      gender: "female",
+      nationality: { code: "AU", displayName: "Australian" },
+    },
+  ],
   tags: [],
   images: [],
 };
@@ -46,16 +56,6 @@ function renderCard(card: ContentRecord = record) {
 beforeEach(() => {
   sessionStorage.clear();
   fetchEntity.mockReset();
-  fetchEntity.mockImplementation(async (type: string) =>
-    type === "franchise"
-      ? { id: "f-1", name: "Harbour Saga", status: "processing", url: null }
-      : {
-          id: "a1",
-          name: "Anna",
-          gender: "female",
-          nationality: { code: "AU", displayName: "Australian" },
-        }
-  );
 });
 
 afterEach(() => {
@@ -67,6 +67,16 @@ describe("DesktopCard nationality flags", () => {
     renderCard();
 
     expect(await screen.findByRole("img", { name: "Australian: Anna" })).toBeInTheDocument();
+  });
+
+  it("reads no actor or franchise entity to draw the card", () => {
+    renderCard({
+      ...record,
+      franchise: { id: "f-1", name: "Harbour Saga", url: null, imageKey: "f-1", imageVersion: 1 },
+    });
+
+    expect(screen.getByRole("img", { name: "Australian: Anna" })).toBeInTheDocument();
+    expect(fetchEntity).not.toHaveBeenCalled();
   });
 
   it("opens the record when the flag is clicked", async () => {
@@ -88,10 +98,13 @@ describe("DesktopCard nationality flags", () => {
 });
 
 describe("DesktopCard franchise chip", () => {
-  const franchised = { ...record, franchise: { id: "f-1", name: "Harbour Saga" } };
+  const franchised: ContentRecord = {
+    ...record,
+    franchise: { id: "f-1", name: "Harbour Saga", url: null, imageKey: "f-1", imageVersion: 1 },
+  };
 
   it("shows the franchise in the footer in place of the series name", () => {
-    renderCard({ ...franchised, series: { id: "s-1", name: "Night Shift" } });
+    renderCard({ ...franchised, series: { id: "s-1", name: "Night Shift", url: null, imageKey: "s-1", imageVersion: 1 } });
 
     expect(screen.getByRole("link", { name: "Franchise: Harbour Saga" })).toHaveAttribute(
       "href",
@@ -110,11 +123,10 @@ describe("DesktopCard franchise chip", () => {
   });
 
   it("leaves the series name and reads no franchise when the record has none", () => {
-    renderCard({ ...record, franchise: null, series: { id: "s-1", name: "Night Shift" } });
+    renderCard({ ...record, franchise: null, series: { id: "s-1", name: "Night Shift", url: null, imageKey: "s-1", imageVersion: 1 } });
 
     expect(screen.getByText("Night Shift")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^Franchise:/ })).not.toBeInTheDocument();
-    expect(fetchEntity).not.toHaveBeenCalledWith("franchise", expect.anything());
   });
 });
 

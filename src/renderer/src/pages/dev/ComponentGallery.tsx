@@ -22,8 +22,18 @@ import TrendingTable from '../../components/desktop/stats/TrendingTable'
 const sampleRecord: ContentRecord = {
   id: 'sample-1',
   name: 'Sample record',
-  actors: [{ id: 'a1', name: 'Actor One' }],
-  tags: [{ id: 't1', name: 'Sample tag' }],
+  actors: [
+    {
+      id: 'a1',
+      name: 'Actor One',
+      url: null,
+      imageKey: 'a1',
+      imageVersion: 1,
+      gender: 'female',
+      nationality: { code: 'AU', displayName: 'Australian' }
+    }
+  ],
+  tags: [{ id: 't1', name: 'Sample tag', url: null, imageKey: 't1', imageVersion: 1 }],
   images: [{ url: 'https://placehold.co/600x400' }],
   likes: 12,
   views: 345

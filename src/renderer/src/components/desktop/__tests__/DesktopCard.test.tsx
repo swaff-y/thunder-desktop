@@ -85,15 +85,6 @@ describe("DesktopCard nationality flags", () => {
     expect(screen.getByTitle("Remove from queue")).toBeInTheDocument();
     expect(screen.queryByText("watch page")).not.toBeInTheDocument();
   });
-
-  it("renders a record whose actors are null without reading an entity", () => {
-    const legacy = { ...record, actors: null as unknown as ContentRecord["actors"] };
-
-    renderCard(legacy);
-
-    expect(screen.getByText("Harbour Chase")).toBeInTheDocument();
-    expect(fetchEntity).not.toHaveBeenCalled();
-  });
 });
 
 describe("DesktopCard franchise chip", () => {

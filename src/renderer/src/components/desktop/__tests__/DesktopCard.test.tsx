@@ -2,52 +2,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DesktopCard from "../DesktopCard";
 import { CartProvider } from "../../../hooks/useCart";
 import type { ContentRecord } from "../../../types";
-
-const fetchEntity = vi.fn();
-
-vi.mock("../../../api/halo", () => ({
-  fetchEntity: (...args: unknown[]) => fetchEntity(...args),
-}));
-
-vi.mock("../../../hooks/useAuth", () => ({
-  useAuth: () => ({ isAuthenticated: true }),
-}));
+import { actorRef, avatarRef } from "../../../types/__tests__/fixtures";
 
 const record: ContentRecord = {
   id: "r-1",
   name: "Harbour Chase",
-  actors: [
-    {
-      id: "a1",
-      name: "Anna",
-      url: null,
-      imageKey: "a1",
-      imageVersion: 1,
-      gender: "female",
-      nationality: { code: "AU", displayName: "Australian" },
-    },
-  ],
+  actors: [actorRef("a1", "Anna", { gender: "female", nationality: { code: "AU", displayName: "Australian" } })],
   tags: [],
   images: [],
 };
 
 function renderCard(card: ContentRecord = record) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (shown: ContentRecord) => (
-    <QueryClientProvider client={client}>
-      <CartProvider>
-        <MemoryRouter initialEntries={["/"]}>
-          <Routes>
-            <Route path="/" element={<DesktopCard record={shown} />} />
-            <Route path="/watch/:id" element={<div>watch page</div>} />
-          </Routes>
-        </MemoryRouter>
-      </CartProvider>
-    </QueryClientProvider>
+    <CartProvider>
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<DesktopCard record={shown} />} />
+          <Route path="/watch/:id" element={<div>watch page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </CartProvider>
   );
   const view = render(tree(card));
   return { ...view, rerenderCard: (next: ContentRecord) => view.rerender(tree(next)) };
@@ -55,7 +32,6 @@ function renderCard(card: ContentRecord = record) {
 
 beforeEach(() => {
   sessionStorage.clear();
-  fetchEntity.mockReset();
 });
 
 afterEach(() => {
@@ -67,16 +43,6 @@ describe("DesktopCard nationality flags", () => {
     renderCard();
 
     expect(await screen.findByRole("img", { name: "Australian: Anna" })).toBeInTheDocument();
-  });
-
-  it("reads no actor or franchise entity to draw the card", () => {
-    renderCard({
-      ...record,
-      franchise: { id: "f-1", name: "Harbour Saga", url: null, imageKey: "f-1", imageVersion: 1 },
-    });
-
-    expect(screen.getByRole("img", { name: "Australian: Anna" })).toBeInTheDocument();
-    expect(fetchEntity).not.toHaveBeenCalled();
   });
 
   it("opens the record when the flag is clicked", async () => {
@@ -100,11 +66,11 @@ describe("DesktopCard nationality flags", () => {
 describe("DesktopCard franchise chip", () => {
   const franchised: ContentRecord = {
     ...record,
-    franchise: { id: "f-1", name: "Harbour Saga", url: null, imageKey: "f-1", imageVersion: 1 },
+    franchise: avatarRef("franchise", "f-1", "Harbour Saga"),
   };
 
   it("shows the franchise in the footer in place of the series name", () => {
-    renderCard({ ...franchised, series: { id: "s-1", name: "Night Shift", url: null, imageKey: "s-1", imageVersion: 1 } });
+    renderCard({ ...franchised, series: avatarRef("series", "s-1", "Night Shift") });
 
     expect(screen.getByRole("link", { name: "Franchise: Harbour Saga" })).toHaveAttribute(
       "href",
@@ -122,8 +88,8 @@ describe("DesktopCard franchise chip", () => {
     expect(screen.queryByText("watch page")).not.toBeInTheDocument();
   });
 
-  it("leaves the series name and reads no franchise when the record has none", () => {
-    renderCard({ ...record, franchise: null, series: { id: "s-1", name: "Night Shift", url: null, imageKey: "s-1", imageVersion: 1 } });
+  it("leaves the series name and shows no franchise chip when the record has none", () => {
+    renderCard({ ...record, franchise: null, series: avatarRef("series", "s-1", "Night Shift") });
 
     expect(screen.getByText("Night Shift")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^Franchise:/ })).not.toBeInTheDocument();

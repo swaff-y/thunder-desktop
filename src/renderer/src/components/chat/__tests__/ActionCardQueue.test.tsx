@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ChatAction, QueueItem } from "@swaff-y/thunder-core";
 import ActionCardQueue from "../ActionCardQueue";
 import type { ContentRecord } from "../../../types";
+import { actorRef } from "../../../types/__tests__/fixtures";
 import { queueAction, singleAction } from "./fixtures";
 
 const writes: string[] = [];
@@ -61,17 +62,7 @@ function record(id: string, name: string): ContentRecord {
   return {
     id,
     name,
-    actors: [
-      {
-        id: `a-${id}`,
-        name: "Mara Vale",
-        url: null,
-        imageKey: `a-${id}`,
-        imageVersion: 1,
-        gender: null,
-        nationality: null,
-      },
-    ],
+    actors: [actorRef(`a-${id}`, "Mara Vale")],
     tags: [],
     images: [],
   };

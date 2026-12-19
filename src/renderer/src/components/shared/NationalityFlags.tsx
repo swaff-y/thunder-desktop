@@ -13,7 +13,10 @@ interface FlagGroup {
 
 function femaleNationalityGroups(actors: ActorRef[]): FlagGroup[] {
   const groups = new Map<string, FlagGroup>();
-  for (const actor of new Map(actors.map((a) => [a.id, a])).values()) {
+  const seen = new Set<string>();
+  for (const actor of actors) {
+    if (seen.has(actor.id)) continue;
+    seen.add(actor.id);
     if (actor.gender !== "female" || !actor.nationality) continue;
     const { code } = actor.nationality;
     const group = groups.get(code) ?? { nationality: actor.nationality, actorNames: [] };

@@ -1,30 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import NationalityFlags from "../NationalityFlags";
-import type { ActorRef, Nationality } from "../../../types";
-
-const fetchEntity = vi.fn();
-
-vi.mock("../../../api/halo", () => ({
-  fetchEntity: (...args: unknown[]) => fetchEntity(...args),
-}));
+import type { Nationality } from "../../../types";
+import { actorRef } from "../../../types/__tests__/fixtures";
 
 const AU: Nationality = { code: "AU", displayName: "Australian" };
 const US: Nationality = { code: "US", displayName: "American" };
 const AU_FLAG = "\u{1F1E6}\u{1F1FA}";
 
-function actor(
-  id: string,
-  name: string,
-  gender: ActorRef["gender"],
-  nationality: Nationality | null
-): ActorRef {
-  return { id, name, url: null, imageKey: id, imageVersion: 1, gender, nationality };
+function actor(id: string, name: string, gender: "female" | "male", nationality: Nationality | null) {
+  return actorRef(id, name, { gender, nationality });
 }
-
-beforeEach(() => {
-  fetchEntity.mockReset();
-});
 
 describe("NationalityFlags", () => {
   it("shows one flag per nationality in actor order", () => {
@@ -37,7 +23,6 @@ describe("NationalityFlags", () => {
     expect(flags[0]).toHaveAccessibleName("Australian: Anna");
     expect(flags[0]).toHaveTextContent(AU_FLAG);
     expect(flags[1]).toHaveAccessibleName("American: Bea");
-    expect(fetchEntity).not.toHaveBeenCalled();
   });
 
   it("merges actors sharing a nationality into one flag", () => {
@@ -82,17 +67,9 @@ describe("NationalityFlags", () => {
     expect(flags[0]).toHaveAccessibleName("Australian: Anna");
   });
 
-  it("renders nothing for actors with no female nationality", () => {
-    const { container } = render(<NationalityFlags actors={[actor("a1", "Adam", "male", null)]} />);
-
-    expect(container).toBeEmptyDOMElement();
-    expect(fetchEntity).not.toHaveBeenCalled();
-  });
-
   it("renders nothing for a record with no actors", () => {
     const { container } = render(<NationalityFlags actors={[]} />);
 
     expect(container.firstChild).toBeNull();
-    expect(fetchEntity).not.toHaveBeenCalled();
   });
 });

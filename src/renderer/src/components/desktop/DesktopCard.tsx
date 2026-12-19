@@ -34,7 +34,7 @@ export default function DesktopCard({ record }: DesktopCardProps) {
   const { add, remove, has, isFull } = useCart();
   const inCart = record.id ? has(record.id) : false;
 
-  const images = (record.images ?? []).filter(hasUrl).slice(0, 4);
+  const images = record.images.filter(hasUrl).slice(0, 4);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function DesktopCard({ record }: DesktopCardProps) {
         <div className="desktop-card-overlay">
           <span className="play-icon">&#9654;</span>
         </div>
-        <NationalityFlags actors={record.actors ?? []} className="desktop-card-flags" />
+        <NationalityFlags actors={record.actors} className="desktop-card-flags" />
       </div>
       <Card.Body className="desktop-card-body">
         <h3 className="desktop-card-title">{record.name}</h3>

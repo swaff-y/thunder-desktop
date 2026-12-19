@@ -5,6 +5,7 @@ import type {
   PaginatedResponse,
   CategoryItem,
   ContentRecord,
+  RecordRef,
   EntityDetail,
   LoginResponse,
   StatsEntityType,
@@ -26,6 +27,19 @@ interface PaginationParams {
   limit?: number;
   filter?: string;
   gender?: ActorGender | null;
+}
+
+type HaloRecord = Omit<ContentRecord, "actors" | "tags"> & {
+  actors: RecordRef[] | null;
+  tags: RecordRef[] | null;
+};
+
+function parseRecord(raw: HaloRecord): ContentRecord {
+  return { ...raw, actors: raw.actors ?? [], tags: raw.tags ?? [] };
+}
+
+function parseRecordPage(page: PaginatedResponse<HaloRecord>): PaginatedResponse<ContentRecord> {
+  return { ...page, data: page.data.map(parseRecord) };
 }
 
 export function buildListUrl(
@@ -85,10 +99,10 @@ export function fetchActorRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/actor/${actorId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchSeriesRecords(
@@ -96,10 +110,10 @@ export function fetchSeriesRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/series/${seriesId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchMovieRecords(
@@ -107,10 +121,10 @@ export function fetchMovieRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/movie/${movieId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchWebsceneRecords(
@@ -118,13 +132,13 @@ export function fetchWebsceneRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/webscene/${encodeURIComponent(websceneId)}/records`, {
         ...params,
         limit: params.limit ?? 50,
       })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchFranchiseRecords(
@@ -132,10 +146,10 @@ export function fetchFranchiseRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/franchise/${franchiseId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchTagRecords(
@@ -143,10 +157,10 @@ export function fetchTagRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/tag/${tagId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchUserRecords(
@@ -154,21 +168,21 @@ export function fetchUserRecords(
   params: PaginationParams
 ) {
   return client
-    .get<PaginatedResponse<ContentRecord>>(
+    .get<PaginatedResponse<HaloRecord>>(
       buildListUrl(`v1/user/${userId}/records`, { ...params, limit: params.limit ?? 50 })
     )
-    .then((r) => r.data);
+    .then((r) => parseRecordPage(r.data));
 }
 
 export function fetchRandomRecords() {
   return client
-    .get<PaginatedResponse<ContentRecord>>("v1/record/random")
-    .then((r) => r.data);
+    .get<PaginatedResponse<HaloRecord>>("v1/record/random")
+    .then((r) => parseRecordPage(r.data));
 }
 
 // Single record
 export function fetchRecord(recordId: string) {
-  return client.get<{ data: ContentRecord }>(`v1/record/${recordId}`).then((r) => r.data.data);
+  return client.get<{ data: HaloRecord }>(`v1/record/${recordId}`).then((r) => parseRecord(r.data.data));
 }
 
 // Single entity of any halo type — `entityType` is halo's singular path
@@ -260,11 +274,11 @@ export function fetchCategoryRecords(
 
 // Record actions
 export function watchRecord(recordId: string) {
-  return client.put<{ data: ContentRecord }>(`v1/record/${recordId}/watch`).then((r) => r.data.data);
+  return client.put<{ data: HaloRecord }>(`v1/record/${recordId}/watch`).then((r) => parseRecord(r.data.data));
 }
 
 export function likeRecord(recordId: string) {
-  return client.put<{ data: ContentRecord }>(`v1/record/${recordId}/like`).then((r) => r.data.data);
+  return client.put<{ data: HaloRecord }>(`v1/record/${recordId}/like`).then((r) => parseRecord(r.data.data));
 }
 
 // Click tracking (fire-and-forget, survives navigation)

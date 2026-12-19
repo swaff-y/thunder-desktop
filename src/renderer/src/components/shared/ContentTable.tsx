@@ -32,7 +32,7 @@ export default function ContentTable({ record }: ContentTableProps) {
               <FranchiseChip franchise={record.franchise} />
             </div>
           )}
-          {record.actors?.length > 0 && (
+          {record.actors.length > 0 && (
             <div className="content-field">
               <span className="field-label">Actors:</span>
               <div className="field-links">
@@ -46,7 +46,7 @@ export default function ContentTable({ record }: ContentTableProps) {
           )}
         </div>
         <div className="content-table-col">
-          {record.tags?.length > 0 && (
+          {record.tags.length > 0 && (
             <div className="content-field">
               <span className="field-label">Tags:</span>
               <div className="field-links">

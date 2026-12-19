@@ -1,9 +1,8 @@
-import { useEntities } from "../../hooks/useEntity";
-import type { EntityDetail, Nationality, RecordRef } from "../../types";
+import type { ActorRef, Nationality } from "../../types";
 import NationalityFlag from "./NationalityFlag";
 
 interface NationalityFlagsProps {
-  actors: RecordRef[];
+  actors: ActorRef[];
   className?: string;
 }
 
@@ -12,21 +11,23 @@ interface FlagGroup {
   actorNames: string[];
 }
 
-function femaleNationalityGroups(entities: (EntityDetail | undefined)[]): FlagGroup[] {
+function femaleNationalityGroups(actors: ActorRef[]): FlagGroup[] {
   const groups = new Map<string, FlagGroup>();
-  for (const entity of entities) {
-    if (entity?.gender !== "female" || !entity.nationality) continue;
-    const { code } = entity.nationality;
-    const group = groups.get(code) ?? { nationality: entity.nationality, actorNames: [] };
-    group.actorNames.push(entity.name);
+  const seen = new Set<string>();
+  for (const actor of actors) {
+    if (seen.has(actor.id)) continue;
+    seen.add(actor.id);
+    if (actor.gender !== "female" || !actor.nationality) continue;
+    const { code } = actor.nationality;
+    const group = groups.get(code) ?? { nationality: actor.nationality, actorNames: [] };
+    group.actorNames.push(actor.name);
     groups.set(code, group);
   }
   return [...groups.values()];
 }
 
 export default function NationalityFlags({ actors, className }: NationalityFlagsProps) {
-  const reads = useEntities("actor", [...new Set(actors.map((actor) => actor.id))]);
-  const groups = femaleNationalityGroups(reads.map((read) => read.data));
+  const groups = femaleNationalityGroups(actors);
 
   if (groups.length === 0) return null;
 

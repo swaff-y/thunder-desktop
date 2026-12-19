@@ -1,48 +1,33 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ContentRecord } from "../../../types";
 import ContentTable from "../ContentTable";
-
-const fetchEntity = vi.fn();
-
-vi.mock("../../../api/halo", () => ({
-  fetchEntity: (...args: unknown[]) => fetchEntity(...args),
-}));
-
-vi.mock("../../../hooks/useAuth", () => ({
-  useAuth: () => ({ isAuthenticated: true }),
-}));
+import { actorRef, avatarRef } from "../../../types/__tests__/fixtures";
 
 const WEBSCENE_RECORD: ContentRecord = {
   id: "rec1",
   name: "A Record",
   webscene: { id: "web1", name: "A Webscene" },
-  actors: [{ id: "act1", name: "An Actor" }],
-  tags: [{ id: "tag1", name: "A Tag" }],
+  actors: [actorRef("act1", "An Actor", { gender: "female", nationality: { code: "AU", displayName: "Australian" } })],
+  tags: [avatarRef("tag", "tag1", "A Tag")],
   images: [],
 };
 
 function renderTable(record: ContentRecord = WEBSCENE_RECORD) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <ContentTable record={record} />
-      </MemoryRouter>
-    </QueryClientProvider>
+    <MemoryRouter>
+      <ContentTable record={record} />
+    </MemoryRouter>
   );
 }
 
 describe("ContentTable", () => {
-  beforeEach(() => {
-    fetchEntity.mockReset();
-    fetchEntity.mockResolvedValue({ id: "f-1", name: "Harbour Saga", status: "processing", url: null });
-  });
-
   it("shows a franchise row with a link to the franchise", () => {
-    renderTable({ ...WEBSCENE_RECORD, franchise: { id: "f-1", name: "Harbour Saga" } });
+    renderTable({
+      ...WEBSCENE_RECORD,
+      franchise: avatarRef("franchise", "f-1", "Harbour Saga"),
+    });
 
     expect(screen.getByText("Franchise:")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Franchise: Harbour Saga" })).toHaveAttribute(
@@ -51,11 +36,10 @@ describe("ContentTable", () => {
     );
   });
 
-  it("shows no franchise row and reads no franchise when the record has none", () => {
+  it("shows no franchise row when the record has none", () => {
     renderTable({ ...WEBSCENE_RECORD, franchise: null });
 
     expect(screen.queryByText("Franchise:")).not.toBeInTheDocument();
-    expect(fetchEntity).not.toHaveBeenCalled();
   });
 
   it("links a webscene record to its webscene", () => {

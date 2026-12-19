@@ -1,19 +1,14 @@
 import { Link } from "react-router-dom";
-import { useEntity } from "../../hooks/useEntity";
-import { processedImageUrl } from "../../types";
-import type { RecordRef } from "../../types";
+import type { AvatarRef } from "../../types";
 import { catalogueRoute } from "../chat/entity-routes";
 
 interface FranchiseChipProps {
-  franchise: RecordRef;
+  franchise: AvatarRef;
 }
 
 export default function FranchiseChip({ franchise }: FranchiseChipProps) {
-  const { data: entity } = useEntity("franchise", franchise.id);
   const to = catalogueRoute("franchise", franchise.id);
   if (!to) return null;
-
-  const avatarUrl = entity && processedImageUrl(entity);
 
   return (
     <>
@@ -23,8 +18,8 @@ export default function FranchiseChip({ franchise }: FranchiseChipProps) {
         className="franchise-chip"
       >
         <span className="franchise-chip-avatar">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" />
+          {franchise.url ? (
+            <img src={franchise.url} alt="" />
           ) : (
             franchise.name.charAt(0).toUpperCase()
           )}

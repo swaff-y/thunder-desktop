@@ -93,6 +93,15 @@ export interface RecordRef {
   name: string;
 }
 
+/** A record ref with its own avatar (HALO-289). A null `url` is the placeholder, not an error. */
+export interface AvatarRef extends RecordRef {
+  url: string | null;
+  imageKey: string;
+  imageVersion: number;
+}
+
+export interface ActorRef extends AvatarRef, Required<ActorTraits> {}
+
 export interface ContentRecord {
   id: string;
   name: string;
@@ -101,17 +110,18 @@ export interface ContentRecord {
    * never two. `webscene` is the one the migration gave to ~48% of the
    * catalogue, so a record this client did not know how to read is common.
    */
-  series?: RecordRef;
-  movie?: RecordRef;
+  series?: AvatarRef;
+  movie?: AvatarRef;
   webscene?: RecordRef;
   /**
    * Halo writes this on every record, `null` when unset. Unlike the three
    * sources above it is not exclusive: a record can have a franchise and a
-   * series, movie or webscene.
+   * series, movie or webscene. The ref carries its own avatar, so the chip
+   * needs no entity read.
    */
-  franchise?: RecordRef | null;
-  actors: RecordRef[];
-  tags: RecordRef[];
+  franchise?: AvatarRef | null;
+  actors: ActorRef[];
+  tags: AvatarRef[];
   images: ImageSlot[];
   likes?: number | null;
   views?: number | null;

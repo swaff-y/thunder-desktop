@@ -14,6 +14,10 @@ const STALL_TIMEOUT_MS = 5000;
 // Each retry is a Halo call, so a source that keeps stalling stops after this
 // many; the Retry button still works past it.
 const STALL_MAX_RETRIES = 5;
+// TD-141: a lease far shorter than Halo's 15 minutes refreshes every few
+// seconds. Each refresh swap reloads the element, so swaps are spaced out and
+// the latest URL waits for its turn.
+const MIN_SWAP_INTERVAL_MS = 10_000;
 
 type Resume = { time: number; paused: boolean };
 
@@ -27,11 +31,13 @@ export type LeasedVideoSource = {
 
 /**
  * Plays `recordId`'s leased media URL in `videoRef`'s element. A refreshed URL
- * is swapped in place, resuming at the same position and paused state. One
- * instance plays one record: callers key the player by id.
+ * is swapped in place, resuming at the same position and paused state, while
+ * `frameRef`'s canvas holds the last frame over the reload. One instance plays
+ * one record: callers key the player by id.
  */
 export function useLeasedVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
+  frameRef: RefObject<HTMLCanvasElement | null>,
   recordId: string
 ): LeasedVideoSource {
   const { data: lease, isError, isEnabled, refetch } = useMediaLease(recordId);
@@ -41,10 +47,12 @@ export function useLeasedVideoSource(
   const recoveryRef = useRef<MediaRecovery>(initialMediaRecovery);
   const hasSetSrcRef = useRef(false);
   const stoppedRef = useRef(false);
-  // Where the next load resumes, kept until its metadata arrives.
+  // Where the load in flight resumes, kept until it can play: until then the
+  // element's `paused` is the load algorithm's, not the viewer's.
   const pendingRef = useRef<Resume | null>(null);
-  // The player's position when its last load finished.
+  // The player's position when its last load reached metadata.
   const loadedAtRef = useRef(0);
+  const lastSwapAtRef = useRef(-Infinity);
 
   // `src` is set here and not in JSX: React would write the attribute during
   // commit, and the load algorithm then pauses the element and resets its
@@ -53,20 +61,35 @@ export function useLeasedVideoSource(
     const video = videoRef.current;
     if (!video || !url || stoppedRef.current) return;
 
-    const newRecord = !hasSetSrcRef.current;
-    hasSetSrcRef.current = true;
-    // Before metadata, `paused` is still true while autoplay waits to start,
-    // so there is no position or paused state worth keeping yet.
-    if (!newRecord && video.readyState >= HTMLMediaElement.HAVE_METADATA) {
-      pendingRef.current ??= { time: video.currentTime, paused: video.paused };
+    const swap = (): void => {
+      if (stoppedRef.current) return;
+      const newRecord = !hasSetSrcRef.current;
+      hasSetSrcRef.current = true;
+      if (!newRecord) {
+        lastSwapAtRef.current = performance.now();
+        holdFrame(video, frameRef.current);
+        // Before metadata, `paused` is still true while autoplay waits to
+        // start, so there is no position or paused state worth keeping yet.
+        if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+          pendingRef.current ??= { time: video.currentTime, paused: video.paused };
+        }
+      }
+      recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
+        type: "load",
+        newRecord,
+      }).recovery;
+      video.autoplay = !pendingRef.current?.paused;
+      video.src = url;
+    };
+
+    const wait = lastSwapAtRef.current + MIN_SWAP_INTERVAL_MS - performance.now();
+    if (!hasSetSrcRef.current || wait <= 0) {
+      swap();
+      return;
     }
-    recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
-      type: "load",
-      newRecord,
-    }).recovery;
-    video.autoplay = !pendingRef.current?.paused;
-    video.src = url;
-  }, [videoRef, url]);
+    const timer = setTimeout(swap, wait);
+    return () => clearTimeout(timer);
+  }, [videoRef, frameRef, url]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -74,18 +97,20 @@ export function useLeasedVideoSource(
 
     const handleLoadedMetadata = (): void => {
       const resume = pendingRef.current;
-      pendingRef.current = null;
       if (resume) video.currentTime = resume.time;
       loadedAtRef.current = video.currentTime;
     };
 
     const handleCanPlay = (): void => {
+      pendingRef.current = null;
+      releaseFrame(frameRef.current);
       recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
         type: "readyToPlay",
       }).recovery;
     };
 
     const handleError = (): void => {
+      releaseFrame(frameRef.current);
       if (stoppedRef.current) return;
       if (isEnabled) {
         const { recovery, reResolve } = nextMediaRecovery(recoveryRef.current, {
@@ -110,7 +135,7 @@ export function useLeasedVideoSource(
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("error", handleError);
     };
-  }, [videoRef, isEnabled, refetch]);
+  }, [videoRef, frameRef, isEnabled, refetch]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -159,6 +184,7 @@ export function useLeasedVideoSource(
     const video = videoRef.current;
     if (!video) return;
     stoppedRef.current = true;
+    releaseFrame(frameRef.current);
     video.pause();
     // Clearing src + load() tears the media element down so Chromium closes
     // the in-flight range request to the media URL. Pause alone leaves the
@@ -172,4 +198,19 @@ export function useLeasedVideoSource(
     retry,
     stop,
   };
+}
+
+/** Paints the video's current frame over it, so a reload shows no blank. */
+function holdFrame(video: HTMLVideoElement, frame: HTMLCanvasElement | null): void {
+  if (!frame || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+  const context = frame.getContext("2d");
+  if (!context) return;
+  frame.width = video.videoWidth;
+  frame.height = video.videoHeight;
+  context.drawImage(video, 0, 0);
+  frame.hidden = false;
+}
+
+function releaseFrame(frame: HTMLCanvasElement | null): void {
+  if (frame) frame.hidden = true;
 }

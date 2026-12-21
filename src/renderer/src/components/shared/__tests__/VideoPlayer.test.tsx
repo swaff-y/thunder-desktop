@@ -13,18 +13,25 @@ vi.mock("../../../hooks/useAuth", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
-function response(url: string): { data: { url: string; expiresAt: string }; date: null } {
-  return { data: { url, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() }, date: null };
+function response(
+  url: string,
+  lifetimeMs = 15 * 60_000
+): { data: { url: string; expiresAt: string }; date: null } {
+  return { data: { url, expiresAt: new Date(Date.now() + lifetimeMs).toISOString() }, date: null };
 }
 
-function renderPlayer(): { video: HTMLVideoElement; client: QueryClient } {
+function renderPlayer(): { video: HTMLVideoElement; frame: HTMLCanvasElement; client: QueryClient } {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
     <QueryClientProvider client={client}>
       <VideoPlayer recordId="rec-1" />
     </QueryClientProvider>
   );
-  return { video: container.querySelector("video") as HTMLVideoElement, client };
+  return {
+    video: container.querySelector("video") as HTMLVideoElement,
+    frame: container.querySelector("canvas") as HTMLCanvasElement,
+    client,
+  };
 }
 
 type Playback = { time: number; paused: boolean; readyState: number };
@@ -61,6 +68,18 @@ function stallPastTimeout(video: HTMLVideoElement): void {
   vi.useRealTimers();
 }
 
+const SWAP_INTERVAL_MS = 10_000;
+
+function fakeSwapClock(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+}
+
+function passSwapInterval(): void {
+  act(() => {
+    vi.advanceTimersByTime(SWAP_INTERVAL_MS);
+  });
+}
+
 const ERROR_TEXT = "This video could not be loaded.";
 
 describe("VideoPlayer", () => {
@@ -68,6 +87,7 @@ describe("VideoPlayer", () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -77,11 +97,78 @@ describe("VideoPlayer", () => {
   });
 
   it("plays the leased URL", async () => {
+    const warn = vi.spyOn(console, "warn");
     fetchMediaUrl.mockResolvedValue(response("https://s3.test/a"));
     const { video } = renderPlayer();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
     expect(video.autoplay).toBe(true);
     expect(fetchMediaUrl).toHaveBeenCalledWith("rec-1");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns with its lifetime when a lease is shorter than the refresh lead", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchMediaUrl.mockResolvedValue(response("https://s3.test/a", 30_000));
+    const { video } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("rec-1");
+    expect(warn.mock.calls[0][0]).toContain("lasts 30 s");
+  });
+
+  it("holds the last frame over a refresh swap until the new source can play", async () => {
+    const drawImage = vi.fn();
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"));
+    const { video, frame, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    expect(frame.hidden).toBe(true);
+    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    Object.defineProperty(video, "videoWidth", { configurable: true, value: 1280 });
+    Object.defineProperty(video, "videoHeight", { configurable: true, value: 720 });
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    expect(frame.hidden).toBe(false);
+    expect(drawImage).toHaveBeenCalledWith(video, 0, 0);
+    expect([frame.width, frame.height]).toEqual([1280, 720]);
+
+    fire(video, "loadedmetadata");
+    expect(frame.hidden).toBe(false);
+    fire(video, "canplay");
+    expect(frame.hidden).toBe(true);
+  });
+
+  it("applies a burst of refreshes as one swap to the latest URL once the interval passes", async () => {
+    fakeSwapClock();
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"))
+      .mockResolvedValueOnce(response("https://s3.test/c"))
+      .mockResolvedValueOnce(response("https://s3.test/d"));
+    const { video, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    const sources: Array<string | null> = [];
+    const observer = new MutationObserver(() => sources.push(video.getAttribute("src")));
+    observer.observe(video, { attributeFilter: ["src"] });
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    await refresh(client);
+    await refresh(client);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(video.src).toBe("https://s3.test/b");
+
+    passSwapInterval();
+    expect(video.src).toBe("https://s3.test/d");
+    await Promise.resolve();
+    observer.disconnect();
+    expect(sources).toEqual(["https://s3.test/b", "https://s3.test/d"]);
   });
 
   it("swaps to a refreshed URL and keeps a paused video paused at its position", async () => {
@@ -124,9 +211,10 @@ describe("VideoPlayer", () => {
       .mockResolvedValueOnce(response("https://s3.test/a"))
       .mockResolvedValueOnce(response("https://s3.test/b"))
       .mockResolvedValueOnce(response("https://s3.test/c"));
+    fakeSwapClock();
     const { video, client } = renderPlayer();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
+    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
     playbackAt(video, playback);
 
     await refresh(client);
@@ -135,6 +223,7 @@ describe("VideoPlayer", () => {
     video.currentTime = 0;
 
     await refresh(client);
+    passSwapInterval();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
     playback.readyState = HTMLMediaElement.HAVE_METADATA;
     fire(video, "loadedmetadata");
@@ -148,9 +237,10 @@ describe("VideoPlayer", () => {
       .mockResolvedValueOnce(response("https://s3.test/a"))
       .mockResolvedValueOnce(response("https://s3.test/b"))
       .mockResolvedValueOnce(response("https://s3.test/c"));
+    fakeSwapClock();
     const { video, client } = renderPlayer();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
+    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
     playbackAt(video, playback);
 
     await refresh(client);
@@ -161,6 +251,7 @@ describe("VideoPlayer", () => {
     expect(video.currentTime).toBe(42);
 
     await refresh(client);
+    passSwapInterval();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
     video.currentTime = 0;
     fire(video, "loadedmetadata");

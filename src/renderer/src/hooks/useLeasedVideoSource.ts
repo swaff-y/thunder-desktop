@@ -16,7 +16,8 @@ const STALL_TIMEOUT_MS = 5000;
 const STALL_MAX_RETRIES = 5;
 // TD-141: a lease far shorter than Halo's 15 minutes refreshes every few
 // seconds. Each refresh swap reloads the element, so swaps are spaced out and
-// the latest URL waits for its turn.
+// the latest URL waits for its turn. A recovery swap skips the wait: the
+// player is already frozen or blank.
 const MIN_SWAP_INTERVAL_MS = 10_000;
 
 type Resume = { time: number; paused: boolean };
@@ -53,6 +54,7 @@ export function useLeasedVideoSource(
   // The player's position when its last load reached metadata.
   const loadedAtRef = useRef(0);
   const lastSwapAtRef = useRef(-Infinity);
+  const recoveringRef = useRef(false);
 
   // `src` is set here and not in JSX: React would write the attribute during
   // commit, and the load algorithm then pauses the element and resets its
@@ -65,6 +67,7 @@ export function useLeasedVideoSource(
       if (stoppedRef.current) return;
       const newRecord = !hasSetSrcRef.current;
       hasSetSrcRef.current = true;
+      recoveringRef.current = false;
       if (!newRecord) {
         lastSwapAtRef.current = performance.now();
         holdFrame(video, frameRef.current);
@@ -83,7 +86,7 @@ export function useLeasedVideoSource(
     };
 
     const wait = lastSwapAtRef.current + MIN_SWAP_INTERVAL_MS - performance.now();
-    if (!hasSetSrcRef.current || wait <= 0) {
+    if (!hasSetSrcRef.current || recoveringRef.current || wait <= 0) {
       swap();
       return;
     }
@@ -120,6 +123,7 @@ export function useLeasedVideoSource(
         });
         recoveryRef.current = recovery;
         if (reResolve) {
+          recoveringRef.current = true;
           void refetch();
           return;
         }
@@ -156,6 +160,7 @@ export function useLeasedVideoSource(
       stallTimer = setTimeout(() => {
         stallTimer = null;
         retries++;
+        recoveringRef.current = true;
         void refetch();
       }, STALL_TIMEOUT_MS);
     };
@@ -177,7 +182,9 @@ export function useLeasedVideoSource(
   }, [videoRef, isEnabled, refetch]);
 
   function retry(): void {
-    if (isEnabled) void refetch();
+    if (!isEnabled) return;
+    recoveringRef.current = true;
+    void refetch();
   }
 
   function stop(): void {

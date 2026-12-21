@@ -34,7 +34,7 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
   const firedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const { failed, retry, stop } = useLeasedVideoSource(videoRef, recordId);
+  const { failed, retry, stop, frameRef } = useLeasedVideoSource(videoRef, recordId);
 
   const handlePlay = useCallback(() => {
     if (!firedRef.current && onFirstPlay) {
@@ -77,6 +77,8 @@ export default function VideoPlayer({
         playsInline
         onPlay={handlePlay}
       />
+      {/* useLeasedVideoSource toggles `hidden` itself while it holds a frame. */}
+      <canvas ref={frameRef} className="video-frame-hold" hidden aria-hidden="true" />
       {failed && (
         <div className="video-error-overlay">
           <ErrorState message="This video could not be loaded." onRetry={retry} />
@@ -115,6 +117,14 @@ export default function VideoPlayer({
           justify-content: center;
           align-items: center;
           background: #000;
+        }
+        .video-frame-hold {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          pointer-events: none;
         }
         .video-element {
           width: 100%;

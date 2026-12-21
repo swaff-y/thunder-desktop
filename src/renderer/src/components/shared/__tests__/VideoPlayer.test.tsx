@@ -119,6 +119,56 @@ describe("VideoPlayer", () => {
     expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
   });
 
+  it("resumes the position when a refresh lands before the previous load reached metadata", async () => {
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"))
+      .mockResolvedValueOnce(response("https://s3.test/c"));
+    const { video, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    const playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
+    playbackAt(video, playback);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    Object.assign(playback, { paused: true, readyState: HTMLMediaElement.HAVE_NOTHING });
+    video.currentTime = 0;
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
+    playback.readyState = HTMLMediaElement.HAVE_METADATA;
+    fire(video, "loadedmetadata");
+
+    expect(video.currentTime).toBe(42);
+    expect(video.autoplay).toBe(true);
+  });
+
+  it("keeps a playing video playing when a refresh lands before autoplay resumed", async () => {
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"))
+      .mockResolvedValueOnce(response("https://s3.test/c"));
+    const { video, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    const playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
+    playbackAt(video, playback);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    Object.assign(playback, { paused: true, readyState: HTMLMediaElement.HAVE_METADATA });
+    video.currentTime = 0;
+    fire(video, "loadedmetadata");
+    expect(video.currentTime).toBe(42);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
+    video.currentTime = 0;
+    fire(video, "loadedmetadata");
+
+    expect(video.currentTime).toBe(42);
+    expect(video.autoplay).toBe(true);
+  });
+
   it("refetches the lease after a stall instead of reloading the old URL", async () => {
     fetchMediaUrl
       .mockResolvedValueOnce(response("https://s3.test/a"))

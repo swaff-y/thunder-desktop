@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRef, type Ref } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import VideoPlayer from "../VideoPlayer";
+import VideoPlayer, { type VideoPlayerHandle } from "../VideoPlayer";
 import { FRAME_HOLD_MAX_MS, MIN_SWAP_INTERVAL_MS } from "../../../hooks/useLeasedVideoSource";
 
 const fetchMediaUrl = vi.fn();
@@ -21,11 +22,19 @@ function response(
   return { data: { url, expiresAt: new Date(Date.now() + lifetimeMs).toISOString() }, date: null };
 }
 
-function renderPlayer(): { video: HTMLVideoElement; frame: HTMLCanvasElement; client: QueryClient } {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function newClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderPlayer(ref?: Ref<VideoPlayerHandle>): {
+  video: HTMLVideoElement;
+  frame: HTMLCanvasElement;
+  client: QueryClient;
+} {
+  const client = newClient();
   const { container } = render(
     <QueryClientProvider client={client}>
-      <VideoPlayer recordId="rec-1" />
+      <VideoPlayer recordId="rec-1" ref={ref} />
     </QueryClientProvider>
   );
   return {
@@ -56,8 +65,8 @@ function fire(video: HTMLVideoElement, type: string): void {
   });
 }
 
-async function refresh(client: QueryClient): Promise<void> {
-  await act(() => client.refetchQueries({ queryKey: ["media", "rec-1"] }));
+async function refresh(client: QueryClient, recordId = "rec-1"): Promise<void> {
+  await act(() => client.refetchQueries({ queryKey: ["media", recordId] }));
 }
 
 /** Needs fake timers: the caller installs them. */
@@ -204,6 +213,44 @@ describe("VideoPlayer", () => {
     expect(video.autoplay).toBe(false);
   });
 
+  it("releases the held frame when the new source errors", async () => {
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"));
+    const { video, frame, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    drawableFrames(video);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    expect(frame.hidden).toBe(false);
+    fire(video, "error");
+
+    expect(frame.hidden).toBe(true);
+    expect(frame.width).toBe(0);
+  });
+
+  it("releases the held frame when the player is stopped", async () => {
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"));
+    const handle = createRef<VideoPlayerHandle>();
+    const { video, frame, client } = renderPlayer(handle);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    drawableFrames(video);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    expect(frame.hidden).toBe(false);
+    act(() => handle.current?.stop());
+
+    expect(frame.hidden).toBe(true);
+    expect(frame.width).toBe(0);
+    expect(video.getAttribute("src")).toBeNull();
+  });
+
   it("applies a burst of refreshes as one swap to the latest URL once the interval passes", async () => {
     fakeSwapClock();
     fetchMediaUrl
@@ -308,6 +355,80 @@ describe("VideoPlayer", () => {
 
     expect(video.currentTime).toBe(42);
     expect(video.autoplay).toBe(false);
+  });
+
+  it("keeps a video paused since the last swap paused across a swap that waits out the interval", async () => {
+    fakeSwapClock();
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"))
+      .mockResolvedValueOnce(response("https://s3.test/c"));
+    const { video, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
+    playbackAt(video, playback);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    fire(video, "loadedmetadata");
+    fire(video, "canplay");
+    video.currentTime = 50;
+    playback.paused = true;
+
+    await refresh(client);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(video.src).toBe("https://s3.test/b");
+    passSwapInterval();
+    expect(video.src).toBe("https://s3.test/c");
+    video.currentTime = 0;
+    fire(video, "loadedmetadata");
+
+    expect(video.currentTime).toBe(50);
+    expect(video.autoplay).toBe(false);
+  });
+
+  it("resumes each of several players at its own position through two refreshes", async () => {
+    fakeSwapClock();
+    const leases = new Map<string, number>();
+    fetchMediaUrl.mockImplementation(async (recordId: string) => {
+      const lease = (leases.get(recordId) ?? 0) + 1;
+      leases.set(recordId, lease);
+      return response(`https://s3.test/${recordId}/${lease}`);
+    });
+    const client = newClient();
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <VideoPlayer recordId="rec-1" />
+        <VideoPlayer recordId="rec-2" />
+      </QueryClientProvider>
+    );
+    const [first, second] = Array.from(container.querySelectorAll("video"));
+    await vi.waitFor(() => {
+      expect(first.src).toBe("https://s3.test/rec-1/1");
+      expect(second.src).toBe("https://s3.test/rec-2/1");
+    });
+    const players = [
+      { video: first, recordId: "rec-1", positions: [42, 80] },
+      { video: second, recordId: "rec-2", positions: [17, 33] },
+    ];
+    for (const { video, positions } of players) {
+      playbackAt(video, { time: positions[0], paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    }
+
+    for (const lease of [2, 3]) {
+      for (const { recordId } of players) await refresh(client, recordId);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      for (const { video, recordId, positions } of players) {
+        expect(video.src).toBe(`https://s3.test/${recordId}/${lease}`);
+        video.currentTime = 0;
+        fire(video, "loadedmetadata");
+        fire(video, "canplay");
+        expect(video.currentTime).toBe(positions[lease - 2]);
+        expect(video.autoplay).toBe(true);
+        if (lease === 2) video.currentTime = positions[1];
+      }
+      passSwapInterval();
+    }
   });
 
   it("keeps a playing video playing across a swap", async () => {

@@ -10,7 +10,7 @@ import { fetchMediaUrl } from "../api/halo";
 import { useAuth } from "./useAuth";
 
 // Mirrors thunder-core's refresh lead, which it does not export: a lease
-// shorter than this refreshes at its half-life, far sooner than planned.
+// shorter than this is shorter than the window thunder-core refreshes in.
 const SHORT_LEASE_MS = 60_000;
 
 async function resolveLease(recordId: string): Promise<MediaLease> {

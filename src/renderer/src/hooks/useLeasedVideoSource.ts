@@ -28,23 +28,25 @@ export type LeasedVideoSource = {
   retry: () => void;
   /** Tears the element down and keeps later lease refreshes from reloading it. */
   stop: () => void;
+  /** The canvas that holds the last frame over a reload; the hook toggles its `hidden`. */
+  frameRef: RefObject<HTMLCanvasElement | null>;
 };
 
 /**
  * Plays `recordId`'s leased media URL in `videoRef`'s element. A refreshed URL
  * is swapped in place, resuming at the same position and paused state, while
- * `frameRef`'s canvas holds the last frame over the reload. One instance plays
+ * the returned `frameRef`'s canvas holds the last frame over the reload. One instance plays
  * one record: callers key the player by id.
  */
 export function useLeasedVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
-  frameRef: RefObject<HTMLCanvasElement | null>,
   recordId: string
 ): LeasedVideoSource {
   const { data: lease, isError, isEnabled, refetch } = useMediaLease(recordId);
   const url = lease?.url;
   const [faultedSrc, setFaultedSrc] = useState<string | null>(null);
 
+  const frameRef = useRef<HTMLCanvasElement | null>(null);
   const recoveryRef = useRef<MediaRecovery>(initialMediaRecovery);
   const hasSetSrcRef = useRef(false);
   const stoppedRef = useRef(false);
@@ -92,7 +94,7 @@ export function useLeasedVideoSource(
     }
     const timer = setTimeout(swap, wait);
     return () => clearTimeout(timer);
-  }, [videoRef, frameRef, url]);
+  }, [videoRef, url]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -139,7 +141,7 @@ export function useLeasedVideoSource(
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("error", handleError);
     };
-  }, [videoRef, frameRef, isEnabled, refetch]);
+  }, [videoRef, isEnabled, refetch]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -204,6 +206,7 @@ export function useLeasedVideoSource(
     failed: (isError && !lease) || (faultedSrc !== null && faultedSrc === url),
     retry,
     stop,
+    frameRef,
   };
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import {
   initialMediaRecovery,
   nextMediaRecovery,
@@ -60,7 +60,21 @@ export function useLeasedVideoSource(
   // The player's position when its last load reached metadata.
   const loadedAtRef = useRef(0);
   const lastSwapAtRef = useRef(-Infinity);
-  const recoveringRef = useRef(false);
+  // Set by recover(): the player is already frozen or blank, so its next
+  // swap goes in without waiting out the interval.
+  const nextSwapSkipsIntervalRef = useRef(false);
+  // A refresh swap waiting out the interval, so recover() can apply it now.
+  const waitingSwapRef = useRef<(() => void) | null>(null);
+
+  const recover = useCallback((): void => {
+    const waitingSwap = waitingSwapRef.current;
+    if (waitingSwap) {
+      waitingSwap();
+      return;
+    }
+    nextSwapSkipsIntervalRef.current = true;
+    void refetch();
+  }, [refetch]);
 
   // `src` is set here and not in JSX: React would write the attribute during
   // commit, and the load algorithm then pauses the element and resets its
@@ -70,10 +84,11 @@ export function useLeasedVideoSource(
     if (!video || !url || stoppedRef.current) return;
 
     const swap = (): void => {
+      waitingSwapRef.current = null;
       if (stoppedRef.current) return;
       const newRecord = !hasSetSrcRef.current;
       hasSetSrcRef.current = true;
-      recoveringRef.current = false;
+      nextSwapSkipsIntervalRef.current = false;
       if (!newRecord) {
         lastSwapAtRef.current = performance.now();
         holdFrame(video, frameRef, frameTimerRef);
@@ -92,12 +107,19 @@ export function useLeasedVideoSource(
     };
 
     const wait = lastSwapAtRef.current + MIN_SWAP_INTERVAL_MS - performance.now();
-    if (!hasSetSrcRef.current || recoveringRef.current || wait <= 0) {
+    if (nextSwapSkipsIntervalRef.current || wait <= 0) {
       swap();
       return;
     }
     const timer = setTimeout(swap, wait);
-    return () => clearTimeout(timer);
+    waitingSwapRef.current = () => {
+      clearTimeout(timer);
+      swap();
+    };
+    return () => {
+      clearTimeout(timer);
+      waitingSwapRef.current = null;
+    };
   }, [videoRef, url]);
 
   useEffect(() => {
@@ -132,6 +154,11 @@ export function useLeasedVideoSource(
     const handleError = (): void => {
       releaseFrame(frameRef, frameTimerRef);
       if (stoppedRef.current) return;
+      // The fault is on the old URL, and a fresh one is already waiting.
+      if (waitingSwapRef.current) {
+        recover();
+        return;
+      }
       if (isEnabled) {
         const { recovery, reResolve } = nextMediaRecovery(recoveryRef.current, {
           type: "fault",
@@ -140,8 +167,7 @@ export function useLeasedVideoSource(
         });
         recoveryRef.current = recovery;
         if (reResolve) {
-          recoveringRef.current = true;
-          void refetch();
+          recover();
           return;
         }
       }
@@ -158,7 +184,7 @@ export function useLeasedVideoSource(
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("error", handleError);
     };
-  }, [videoRef, isEnabled, refetch]);
+  }, [videoRef, isEnabled, recover]);
 
   useEffect(() => () => releaseFrame(frameRef, frameTimerRef), []);
 
@@ -181,8 +207,7 @@ export function useLeasedVideoSource(
       stallTimer = setTimeout(() => {
         stallTimer = null;
         retries++;
-        recoveringRef.current = true;
-        void refetch();
+        recover();
       }, STALL_TIMEOUT_MS);
     };
 
@@ -200,12 +225,11 @@ export function useLeasedVideoSource(
       video.removeEventListener("waiting", handleStall);
       video.removeEventListener("playing", handlePlaying);
     };
-  }, [videoRef, isEnabled, refetch]);
+  }, [videoRef, isEnabled, recover]);
 
   function retry(): void {
     if (!isEnabled) return;
-    recoveringRef.current = true;
-    void refetch();
+    recover();
   }
 
   function stop(): void {

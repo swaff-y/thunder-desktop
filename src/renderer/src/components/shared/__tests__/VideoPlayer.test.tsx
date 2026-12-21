@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer from "../VideoPlayer";
+import { FRAME_HOLD_MAX_MS } from "../../../hooks/useLeasedVideoSource";
 
 const fetchMediaUrl = vi.fn();
 
@@ -80,6 +81,14 @@ function passSwapInterval(): void {
   });
 }
 
+function drawableFrames(video: HTMLVideoElement): void {
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  Object.defineProperty(video, "videoWidth", { configurable: true, value: 1280 });
+  Object.defineProperty(video, "videoHeight", { configurable: true, value: 720 });
+}
+
 const ERROR_TEXT = "This video could not be loaded.";
 
 describe("VideoPlayer", () => {
@@ -142,6 +151,60 @@ describe("VideoPlayer", () => {
     expect(frame.hidden).toBe(false);
     fire(video, "canplay");
     expect(frame.hidden).toBe(true);
+    expect(frame.width).toBe(0);
+  });
+
+  it("releases the held frame after the hold cap when the new source never settles", async () => {
+    fakeSwapClock();
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"));
+    const { video, frame, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    drawableFrames(video);
+
+    await refresh(client);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(video.src).toBe("https://s3.test/b");
+    act(() => {
+      vi.advanceTimersByTime(FRAME_HOLD_MAX_MS - 1);
+    });
+    expect(frame.hidden).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(frame.hidden).toBe(true);
+    expect(frame.width).toBe(0);
+  });
+
+  it("settles a paused resume once its seek lands, without waiting for canplay", async () => {
+    fakeSwapClock();
+    fetchMediaUrl
+      .mockResolvedValueOnce(response("https://s3.test/a"))
+      .mockResolvedValueOnce(response("https://s3.test/b"))
+      .mockResolvedValueOnce(response("https://s3.test/c"));
+    const { video, frame, client } = renderPlayer();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    playbackAt(video, { time: 42, paused: true, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    drawableFrames(video);
+
+    await refresh(client);
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
+    fire(video, "loadedmetadata");
+    expect(frame.hidden).toBe(false);
+    fire(video, "seeked");
+    expect(frame.hidden).toBe(true);
+
+    video.currentTime = 60;
+    await refresh(client);
+    passSwapInterval();
+    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
+    video.currentTime = 0;
+    fire(video, "loadedmetadata");
+
+    expect(video.currentTime).toBe(60);
+    expect(video.autoplay).toBe(false);
   });
 
   it("applies a burst of refreshes as one swap to the latest URL once the interval passes", async () => {

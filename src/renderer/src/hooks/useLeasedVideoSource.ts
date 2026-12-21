@@ -19,8 +19,11 @@ const STALL_MAX_RETRIES = 5;
 // the latest URL waits for its turn. A recovery swap skips the wait: the
 // player is already frozen or blank.
 const MIN_SWAP_INTERVAL_MS = 10_000;
+// A load that never settles must not leave the held frame over the controls.
+export const FRAME_HOLD_MAX_MS = 3000;
 
 type Resume = { time: number; paused: boolean };
+type Timer = ReturnType<typeof setTimeout>;
 
 export type LeasedVideoSource = {
   /** The lease was refused, or the URL faulted and the policy will not re-resolve it. */
@@ -47,10 +50,11 @@ export function useLeasedVideoSource(
   const [faultedSrc, setFaultedSrc] = useState<string | null>(null);
 
   const frameRef = useRef<HTMLCanvasElement | null>(null);
+  const frameTimerRef = useRef<Timer | null>(null);
   const recoveryRef = useRef<MediaRecovery>(initialMediaRecovery);
   const hasSetSrcRef = useRef(false);
   const stoppedRef = useRef(false);
-  // Where the load in flight resumes, kept until it can play: until then the
+  // Where the load in flight resumes, kept until it settles: until then the
   // element's `paused` is the load algorithm's, not the viewer's.
   const pendingRef = useRef<Resume | null>(null);
   // The player's position when its last load reached metadata.
@@ -72,7 +76,7 @@ export function useLeasedVideoSource(
       recoveringRef.current = false;
       if (!newRecord) {
         lastSwapAtRef.current = performance.now();
-        holdFrame(video, frameRef.current);
+        holdFrame(video, frameRef, frameTimerRef);
         // Before metadata, `paused` is still true while autoplay waits to
         // start, so there is no position or paused state worth keeping yet.
         if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
@@ -106,16 +110,27 @@ export function useLeasedVideoSource(
       loadedAtRef.current = video.currentTime;
     };
 
-    const handleCanPlay = (): void => {
+    const settle = (): void => {
       pendingRef.current = null;
-      releaseFrame(frameRef.current);
+      releaseFrame(frameRef, frameTimerRef);
+    };
+
+    // A paused resume may never reach `canplay` in Chromium, so it settles
+    // once the seek to its position lands. A playing resume waits for
+    // `canplay`, because autoplay has not started before then.
+    const handleSeeked = (): void => {
+      if (pendingRef.current?.paused) settle();
+    };
+
+    const handleCanPlay = (): void => {
+      settle();
       recoveryRef.current = nextMediaRecovery(recoveryRef.current, {
         type: "readyToPlay",
       }).recovery;
     };
 
     const handleError = (): void => {
-      releaseFrame(frameRef.current);
+      releaseFrame(frameRef, frameTimerRef);
       if (stoppedRef.current) return;
       if (isEnabled) {
         const { recovery, reResolve } = nextMediaRecovery(recoveryRef.current, {
@@ -134,14 +149,18 @@ export function useLeasedVideoSource(
     };
 
     video.addEventListener("loadedmetadata", handleLoadedMetadata);
+    video.addEventListener("seeked", handleSeeked);
     video.addEventListener("canplay", handleCanPlay);
     video.addEventListener("error", handleError);
     return () => {
       video.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      video.removeEventListener("seeked", handleSeeked);
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("error", handleError);
     };
   }, [videoRef, isEnabled, refetch]);
+
+  useEffect(() => () => releaseFrame(frameRef, frameTimerRef), []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -193,7 +212,7 @@ export function useLeasedVideoSource(
     const video = videoRef.current;
     if (!video) return;
     stoppedRef.current = true;
-    releaseFrame(frameRef.current);
+    releaseFrame(frameRef, frameTimerRef);
     video.pause();
     // Clearing src + load() tears the media element down so Chromium closes
     // the in-flight range request to the media URL. Pause alone leaves the
@@ -211,7 +230,12 @@ export function useLeasedVideoSource(
 }
 
 /** Paints the video's current frame over it, so a reload shows no blank. */
-function holdFrame(video: HTMLVideoElement, frame: HTMLCanvasElement | null): void {
+function holdFrame(
+  video: HTMLVideoElement,
+  frameRef: RefObject<HTMLCanvasElement | null>,
+  timerRef: RefObject<Timer | null>
+): void {
+  const frame = frameRef.current;
   if (!frame || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
   const context = frame.getContext("2d");
   if (!context) return;
@@ -219,8 +243,21 @@ function holdFrame(video: HTMLVideoElement, frame: HTMLCanvasElement | null): vo
   frame.height = video.videoHeight;
   context.drawImage(video, 0, 0);
   frame.hidden = false;
+  if (timerRef.current !== null) clearTimeout(timerRef.current);
+  timerRef.current = setTimeout(() => releaseFrame(frameRef, timerRef), FRAME_HOLD_MAX_MS);
 }
 
-function releaseFrame(frame: HTMLCanvasElement | null): void {
-  if (frame) frame.hidden = true;
+function releaseFrame(
+  frameRef: RefObject<HTMLCanvasElement | null>,
+  timerRef: RefObject<Timer | null>
+): void {
+  if (timerRef.current !== null) {
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }
+  const frame = frameRef.current;
+  if (!frame) return;
+  frame.hidden = true;
+  // A hidden canvas keeps its backing store; a zero width frees it.
+  frame.width = 0;
 }

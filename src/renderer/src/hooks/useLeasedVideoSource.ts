@@ -18,7 +18,7 @@ const STALL_MAX_RETRIES = 5;
 // seconds. Each refresh swap reloads the element, so swaps are spaced out and
 // the latest URL waits for its turn. A recovery swap skips the wait: the
 // player is already frozen or blank.
-const MIN_SWAP_INTERVAL_MS = 10_000;
+export const MIN_SWAP_INTERVAL_MS = 10_000;
 // A load that never settles must not leave the held frame over the controls.
 export const FRAME_HOLD_MAX_MS = 3000;
 

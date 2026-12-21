@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer from "../VideoPlayer";
-import { FRAME_HOLD_MAX_MS } from "../../../hooks/useLeasedVideoSource";
+import { FRAME_HOLD_MAX_MS, MIN_SWAP_INTERVAL_MS } from "../../../hooks/useLeasedVideoSource";
 
 const fetchMediaUrl = vi.fn();
 
@@ -60,16 +60,13 @@ async function refresh(client: QueryClient): Promise<void> {
   await act(() => client.refetchQueries({ queryKey: ["media", "rec-1"] }));
 }
 
+/** Needs fake timers: the caller installs them. */
 function stallPastTimeout(video: HTMLVideoElement): void {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   act(() => {
     video.dispatchEvent(new Event("stalled"));
     vi.advanceTimersByTime(5000);
   });
-  vi.useRealTimers();
 }
-
-const SWAP_INTERVAL_MS = 10_000;
 
 function fakeSwapClock(): void {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
@@ -77,7 +74,7 @@ function fakeSwapClock(): void {
 
 function passSwapInterval(): void {
   act(() => {
-    vi.advanceTimersByTime(SWAP_INTERVAL_MS);
+    vi.advanceTimersByTime(MIN_SWAP_INTERVAL_MS);
   });
 }
 
@@ -216,9 +213,9 @@ describe("VideoPlayer", () => {
       .mockResolvedValueOnce(response("https://s3.test/d"));
     const { video, client } = renderPlayer();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const sources: Array<string | null> = [];
-    const observer = new MutationObserver(() => sources.push(video.getAttribute("src")));
-    observer.observe(video, { attributeFilter: ["src"] });
+    const swaps: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => swaps.push(...records));
+    observer.observe(video, { attributeFilter: ["src"], attributeOldValue: true });
 
     await refresh(client);
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
@@ -229,9 +226,9 @@ describe("VideoPlayer", () => {
 
     passSwapInterval();
     expect(video.src).toBe("https://s3.test/d");
-    await Promise.resolve();
+    swaps.push(...observer.takeRecords());
     observer.disconnect();
-    expect(sources).toEqual(["https://s3.test/b", "https://s3.test/d"]);
+    expect(swaps.map((swap) => swap.oldValue)).toEqual(["https://s3.test/a", "https://s3.test/b"]);
   });
 
   it("swaps a stall retry in at once when it lands within the interval after a refresh swap", async () => {
@@ -245,10 +242,7 @@ describe("VideoPlayer", () => {
 
     await refresh(client);
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    act(() => {
-      video.dispatchEvent(new Event("stalled"));
-      vi.advanceTimersByTime(5000);
-    });
+    stallPastTimeout(video);
     await act(() => vi.advanceTimersByTimeAsync(0));
 
     expect(video.src).toBe("https://s3.test/c");
@@ -395,6 +389,7 @@ describe("VideoPlayer", () => {
     const { video } = renderPlayer();
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
 
+    fakeSwapClock();
     stallPastTimeout(video);
 
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
@@ -408,6 +403,7 @@ describe("VideoPlayer", () => {
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
     playbackAt(video, { time: 0, paused: true, readyState: HTMLMediaElement.HAVE_NOTHING });
 
+    fakeSwapClock();
     stallPastTimeout(video);
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
     fire(video, "loadedmetadata");

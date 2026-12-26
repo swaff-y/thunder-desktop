@@ -64,9 +64,12 @@ export function TabHistoryProvider({ children }: { children: ReactNode }) {
     const directTab = findDirectTab(pathname);
 
     if (directTab) {
+      // TD-128: the search rides along, so Actors filtered by `?nationality=`
+      // is still filtered when its tab is clicked again.
+      const tabPath = `${pathname}${location.search}`;
       setLastDirectTab(directTab);
       setTabPaths((prev) =>
-        prev[directTab] === pathname ? prev : { ...prev, [directTab]: pathname }
+        prev[directTab] === tabPath ? prev : { ...prev, [directTab]: tabPath }
       );
       setLastDetailPath((prev) => {
         if (pathname === `/${directTab}`) {
@@ -101,7 +104,7 @@ export function TabHistoryProvider({ children }: { children: ReactNode }) {
     // any stale tab attribution so the next /watch/:id is treated as
     // originating from here, not from the previously-visited category tab.
     if (lastDirectTab !== null) setLastDirectTab(null);
-  }, [location.pathname, lastDirectTab]);
+  }, [location.pathname, location.search, lastDirectTab]);
 
   const activeTab = useMemo<TabKey | null>(() => {
     const pathname = location.pathname;

@@ -179,6 +179,8 @@ export interface CategoryConfig {
   idParam: string;
   filterable: boolean;
   genderFilterable: boolean;
+  /** TD-128: the nationality picker, on the same terms as `genderFilterable`. */
+  nationalityFilterable: boolean;
   /** Only actor cards wear a nationality flag, whatever a row carries (TD-103). */
   showsNationality: boolean;
   /** Halo defines `PUT /v1/{type}/{id}/click` for every type but `franchise`. */
@@ -187,12 +189,12 @@ export interface CategoryConfig {
 
 /** TD-096: this order is the tab order — `useTabHistory` derives `TAB_KEYS` from it. */
 export const CATEGORIES: CategoryConfig[] = [
-  { type: "actors", label: "Actors", apiPath: "actor", idParam: "actor_id", filterable: true, genderFilterable: true, showsNationality: true, clickTrackable: true },
-  { type: "series", label: "Series", apiPath: "series", idParam: "series_id", filterable: true, genderFilterable: false, showsNationality: false, clickTrackable: true },
-  { type: "movies", label: "Movies", apiPath: "movie", idParam: "movie_id", filterable: true, genderFilterable: false, showsNationality: false, clickTrackable: true },
-  { type: "webscenes", label: "Webscenes", apiPath: "webscene", idParam: "webscene_id", filterable: true, genderFilterable: false, showsNationality: false, clickTrackable: true },
-  { type: "franchises", label: "Franchises", apiPath: "franchise", idParam: "franchise_id", filterable: true, genderFilterable: false, showsNationality: false, clickTrackable: false },
-  { type: "tags", label: "Tags", apiPath: "tag", idParam: "tag_id", filterable: true, genderFilterable: false, showsNationality: false, clickTrackable: true },
+  { type: "actors", label: "Actors", apiPath: "actor", idParam: "actor_id", filterable: true, genderFilterable: true, nationalityFilterable: true, showsNationality: true, clickTrackable: true },
+  { type: "series", label: "Series", apiPath: "series", idParam: "series_id", filterable: true, genderFilterable: false, nationalityFilterable: false, showsNationality: false, clickTrackable: true },
+  { type: "movies", label: "Movies", apiPath: "movie", idParam: "movie_id", filterable: true, genderFilterable: false, nationalityFilterable: false, showsNationality: false, clickTrackable: true },
+  { type: "webscenes", label: "Webscenes", apiPath: "webscene", idParam: "webscene_id", filterable: true, genderFilterable: false, nationalityFilterable: false, showsNationality: false, clickTrackable: true },
+  { type: "franchises", label: "Franchises", apiPath: "franchise", idParam: "franchise_id", filterable: true, genderFilterable: false, nationalityFilterable: false, showsNationality: false, clickTrackable: false },
+  { type: "tags", label: "Tags", apiPath: "tag", idParam: "tag_id", filterable: true, genderFilterable: false, nationalityFilterable: false, showsNationality: false, clickTrackable: true },
 ];
 
 export function getCategoryConfig(

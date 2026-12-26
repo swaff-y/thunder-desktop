@@ -12,7 +12,8 @@ import { TabHistoryProvider } from "../../../hooks/useTabHistory";
 import Sidebar from "../Sidebar";
 
 function Location() {
-  return <p>at {useLocation().pathname}</p>;
+  const { pathname, search } = useLocation();
+  return <p>at {pathname}{search}</p>;
 }
 
 function renderSidebar(initialEntry = "/") {
@@ -79,5 +80,26 @@ describe("Sidebar", () => {
     await user.click(screen.getByRole("button", { name: "Franchises" }));
 
     expect(screen.getByText("at /franchises/f-1")).toBeInTheDocument();
+  });
+
+  it("keeps the Actors nationality filter across a visit to another tab", async () => {
+    const user = userEvent.setup();
+    renderSidebar("/actors?nationality=GB");
+
+    await user.click(screen.getByRole("button", { name: "Movies" }));
+    expect(screen.getByText("at /movies")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Actors" }));
+
+    expect(screen.getByText("at /actors?nationality=GB")).toBeInTheDocument();
+  });
+
+  it("drops the Actors filter when Actors is clicked while already on it", async () => {
+    const user = userEvent.setup();
+    renderSidebar("/actors?nationality=GB");
+
+    await user.click(screen.getByRole("button", { name: "Actors" }));
+
+    expect(screen.getByText("at /actors")).toBeInTheDocument();
   });
 });

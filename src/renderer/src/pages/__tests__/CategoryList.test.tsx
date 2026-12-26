@@ -1,17 +1,19 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CategoryItem, PaginatedResponse } from "../../types";
 import CategoryList from "../CategoryList";
 
 const fetchCategoryItems = vi.fn();
 const trackEntityClick = vi.fn();
+const fetchNationalities = vi.fn();
 
 vi.mock("../../api/halo", () => ({
   fetchCategoryItems: (...args: unknown[]) => fetchCategoryItems(...args),
   trackEntityClick: (...args: unknown[]) => trackEntityClick(...args),
+  fetchNationalities: () => fetchNationalities(),
 }));
 
 vi.mock("../../hooks/useAuth", () => ({
@@ -33,6 +35,9 @@ function page(
   return { data, meta: { last_evaluated_key: lastEvaluatedKey } } as PaginatedResponse<CategoryItem>;
 }
 
+const AUSTRALIAN = { code: "AU", displayName: "Australian" };
+const BRITISH = { code: "GB", displayName: "British" };
+
 const ANNA: CategoryItem = {
   id: "1",
   name: "Anna",
@@ -42,6 +47,10 @@ const ANNA: CategoryItem = {
   gender: "female",
 };
 
+function Search() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
+
 function renderCategory(category: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -49,6 +58,7 @@ function renderCategory(category: string) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/${category}`]}>
+        <Search />
         <Routes>
           <Route path="/:category" element={<CategoryList />} />
           <Route path="/:category/:id" element={<div>detail page</div>} />
@@ -66,6 +76,16 @@ beforeEach(() => {
   fetchCategoryItems.mockReset();
   trackEntityClick.mockReset();
   fetchCategoryItems.mockResolvedValue(page([ANNA]));
+  fetchNationalities.mockReset();
+  fetchNationalities.mockResolvedValue([AUSTRALIAN, BRITISH]);
+  // jsdom has no modal dialogs; open, close and the close event are all these need.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
 });
 
 describe("CategoryList gender filter", () => {
@@ -290,13 +310,133 @@ describe("CategoryList actor nationality", () => {
     expect(screen.queryByRole("img", { name: "Australian" })).not.toBeInTheDocument();
   });
 
-  it("opens the actor when the flag is clicked", async () => {
-    fetchCategoryItems.mockResolvedValue(page([{ ...ANNA, nationality: AUSTRALIAN }]));
+});
+
+/** TD-128: the URL is the selection, so a flag's `/actors?nationality=GB` opens the list filtered. */
+describe("CategoryList nationality filter", () => {
+  function nationalityParams(): Array<string | null | undefined> {
+    return fetchCategoryItems.mock.calls.map((call) => call[1].nationality);
+  }
+
+  it("sends no nationality without the parameter", async () => {
+    renderCategory("actors");
+    await screen.findByText("Anna");
+
+    expect(nationalityParams()).toEqual([null]);
+    expect(
+      await screen.findByRole("button", { name: "Filter actors by nationality: All nationalities" })
+    ).toBeInTheDocument();
+  });
+
+  it("opens filtered from the URL, naming the nationality once the options arrive", async () => {
+    renderCategory("actors?nationality=gb");
+    await screen.findByText("Anna");
+
+    expect(nationalityParams()).toEqual(["GB"]);
+    expect(
+      await screen.findByRole("button", { name: "Filter actors by nationality: British" })
+    ).toBeInTheDocument();
+  });
+
+  it("ignores a parameter that is not a region code", async () => {
+    renderCategory("actors?nationality=britain");
+    await screen.findByText("Anna");
+
+    expect(nationalityParams()).toEqual([null]);
+  });
+
+  it("drops a well-formed code Halo does not list once the options arrive", async () => {
+    renderCategory("actors?nationality=ZZ");
+
+    expect(
+      await screen.findByRole("button", { name: "Filter actors by nationality: All nationalities" })
+    ).toBeInTheDocument();
+    await waitFor(() => expect(nationalityParams().at(-1)).toBeNull());
+  });
+
+  it("never sends a nationality for a category without the picker", async () => {
+    renderCategory("movies?nationality=GB");
+    await screen.findByText("Anna");
+
+    expect(nationalityParams()).toEqual([null]);
+    expect(screen.queryByRole("button", { name: /nationality/ })).not.toBeInTheDocument();
+  });
+
+  it("puts a choice in the URL and the query, and All clears both", async () => {
+    const user = userEvent.setup();
+    renderCategory("actors");
+    await screen.findByText("Anna");
+
+    await user.click(await screen.findByRole("button", { name: /nationality: All/ }));
+    await user.click(screen.getByRole("button", { name: "Australian" }));
+    expect(screen.getByTestId("search")).toHaveTextContent("?nationality=AU");
+    await waitFor(() => expect(nationalityParams().at(-1)).toBe("AU"));
+
+    await user.click(screen.getByRole("button", { name: /nationality: Australian/ }));
+    await user.click(screen.getByRole("button", { name: "All nationalities" }));
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+    await waitFor(() => expect(nationalityParams().at(-1)).toBeNull());
+  });
+
+  it("narrows the options to the search, and empties the search on close", async () => {
+    const user = userEvent.setup();
+    renderCategory("actors");
+    await screen.findByText("Anna");
+
+    await user.click(await screen.findByRole("button", { name: /nationality: All/ }));
+    await user.type(screen.getByRole("searchbox", { name: "Search nationalities" }), "brit");
+    expect(screen.getByRole("button", { name: "British" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Australian" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "British" }));
+    await user.click(screen.getByRole("button", { name: /nationality: British/ }));
+    expect(screen.getByRole("searchbox", { name: "Search nationalities" })).toHaveValue("");
+  });
+
+  it("closes on Escape and hands focus back to the opener", async () => {
+    const user = userEvent.setup();
+    renderCategory("actors");
+    await screen.findByText("Anna");
+
+    const trigger = await screen.findByRole("button", { name: /nationality: All/ });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Filter actors by nationality" });
+    expect(dialog).toHaveAttribute("open");
+
+    await user.click(screen.getByRole("searchbox", { name: "Search nationalities" }));
+    await user.keyboard("{Escape}");
+
+    expect(dialog).not.toHaveAttribute("open");
+    expect(trigger).toHaveFocus();
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+  });
+
+  it("names the nationality in the empty state", async () => {
+    fetchCategoryItems.mockResolvedValue(page([]));
+    renderCategory("actors?nationality=GB");
+
+    await screen.findByText("No British actors");
+  });
+
+  it("names nationality and gender together", async () => {
+    fetchCategoryItems.mockResolvedValue(page([]));
+    renderCategory("actors?nationality=GB");
+    await screen.findByText("No British actors");
+
+    await userEvent.click(screen.getByRole("radio", { name: "Female" }));
+
+    await screen.findByText("No British female actors");
+  });
+
+  it("opens Actors filtered from a tile's flag without opening the actor", async () => {
+    fetchCategoryItems.mockResolvedValue(page([{ ...ANNA, nationality: BRITISH }]));
     renderCategory("actors");
 
-    await userEvent.click(await screen.findByRole("img", { name: "Australian" }));
+    await userEvent.click(await screen.findByRole("link", { name: "British" }));
 
-    expect(await screen.findByText("detail page")).toBeInTheDocument();
-    expect(trackEntityClick).toHaveBeenCalledWith("actor", "1");
+    expect(screen.getByTestId("search")).toHaveTextContent("?nationality=GB");
+    expect(screen.queryByText("detail page")).not.toBeInTheDocument();
+    expect(trackEntityClick).not.toHaveBeenCalled();
   });
 });

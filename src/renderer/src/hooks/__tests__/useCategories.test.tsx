@@ -32,7 +32,7 @@ describe("useCategoryList gender", () => {
     const { result } = renderHook(() => useCategoryList("actor", true, "", null), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(client.getQueryData(["category", "actor", "", null])).toBeDefined();
+    expect(client.getQueryData(["category", "actor", "", null, null])).toBeDefined();
   });
 
   it("starts a fresh stream when the gender changes", async () => {
@@ -54,6 +54,32 @@ describe("useCategoryList gender", () => {
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(1));
     expect(fetchCategoryItems.mock.calls.at(-1)?.[1]).toMatchObject({
       gender: "female",
+      lastEvaluatedKey: undefined,
+    });
+  });
+});
+
+describe("useCategoryList nationality", () => {
+  it("starts a fresh stream when the nationality changes and sends it", async () => {
+    fetchCategoryItems.mockResolvedValue({
+      data: [{ id: "1", name: "Anna" }],
+      meta: { last_evaluated_key: { id: "cursor" } },
+    });
+
+    const { result, rerender } = renderHook(
+      ({ nationality }: { nationality: string | null }) =>
+        useCategoryList("actor", true, "", null, nationality),
+      { wrapper, initialProps: { nationality: null as string | null } }
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    result.current.fetchNextPage();
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+
+    rerender({ nationality: "GB" });
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(1));
+    expect(fetchCategoryItems.mock.calls.at(-1)?.[1]).toMatchObject({
+      nationality: "GB",
       lastEvaluatedKey: undefined,
     });
   });

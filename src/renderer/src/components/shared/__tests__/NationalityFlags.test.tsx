@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as renderInDom, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import NationalityFlags from "../NationalityFlags";
 import type { Nationality } from "../../../types";
 import { actorRef } from "../../../types/__tests__/fixtures";
@@ -10,6 +12,11 @@ const AU_FLAG = "\u{1F1E6}\u{1F1FA}";
 
 function actor(id: string, name: string, gender: "female" | "male", nationality: Nationality | null) {
   return actorRef(id, name, { gender, nationality });
+}
+
+// Each flag is a router link, so it needs a router around it.
+function render(ui: ReactElement) {
+  return renderInDom(<MemoryRouter>{ui}</MemoryRouter>);
 }
 
 describe("NationalityFlags", () => {
@@ -71,5 +78,14 @@ describe("NationalityFlags", () => {
     const { container } = render(<NationalityFlags actors={[]} />);
 
     expect(container.firstChild).toBeNull();
+  });
+
+  it("links each flag to Actors filtered by its nationality", () => {
+    render(<NationalityFlags actors={[actor("a1", "Anna", "female", AU), actor("a2", "Bea", "female", US)]} />);
+
+    const links = screen.getAllByRole("link");
+    expect(links[0]).toHaveAccessibleName("Australian: Anna");
+    expect(links[0]).toHaveAttribute("href", "/actors?nationality=AU");
+    expect(links[1]).toHaveAttribute("href", "/actors?nationality=US");
   });
 });

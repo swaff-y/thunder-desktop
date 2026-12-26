@@ -72,6 +72,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
         .hero-backdrop {
           position: absolute;
           inset: 0;
+          background-color: var(--color-media);
           background-size: cover;
           background-position: center;
           filter: brightness(0.4);
@@ -85,11 +86,15 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
           justify-content: flex-end;
           height: 100%;
           padding: var(--space-xl);
+          /* TD-148: the dimmed backdrop alone leaves the tag and Play under
+             4.5:1 over a white image; the scrim under the bottom half lifts
+             them past it. */
+          background: linear-gradient(transparent, var(--color-scrim) 50%);
         }
         .hero-title {
           font-size: var(--text-hero);
           font-weight: var(--weight-extrabold);
-          color: var(--color-white-text);
+          color: var(--color-on-media);
           letter-spacing: var(--tracking-tight);
           margin-bottom: var(--space-sm);
         }
@@ -101,7 +106,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
           background: rgba(255, 255, 255, 0.12);
           backdrop-filter: blur(8px);
           border: 1px solid rgba(255, 255, 255, 0.2);
-          color: var(--color-white-text);
+          color: var(--color-on-media);
           font-size: var(--text-body-sm);
           font-weight: var(--weight-medium);
           padding: 6px 16px;
@@ -119,7 +124,7 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
         }
         .hero-tag {
           font-size: var(--text-body-sm);
-          color: color-mix(in srgb, var(--color-white-text) 70%, transparent);
+          color: color-mix(in srgb, var(--color-on-media) 70%, transparent);
           background: rgba(255, 255, 255, 0.1);
           padding: 2px var(--space-sm);
           border-radius: var(--radius-sm);

@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { THEME_BACKGROUND, type Theme, type ThemePreference } from '../../../shared/settings'
+import { themeBlock } from './colour'
 import { themeCss } from './themeCss'
 
 // TD-112: the window paints THEME_BACKGROUND before the renderer's CSS loads,
@@ -7,8 +8,7 @@ import { themeCss } from './themeCss'
 // palette's --color-bg.
 
 function paletteBackground(theme: Theme): string | undefined {
-  const block = new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(themeCss)
-  return block?.[1].match(/--color-bg:\s*(#[0-9a-f]{3,8})\s*;/i)?.[1]
+  return themeBlock(themeCss, theme)?.match(/--color-bg:\s*(#[0-9a-f]{3,8})\s*;/i)?.[1]
 }
 
 describe('THEME_BACKGROUND', () => {

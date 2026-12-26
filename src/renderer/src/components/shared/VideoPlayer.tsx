@@ -97,14 +97,16 @@ export default function VideoPlayer({
           top: 0;
           left: 0;
           right: 0;
-          background: var(--color-overlay);
+          /* A media token, not the theme's overlay: Light's lighter overlay
+             leaves the title at 2.85:1 over a white frame. */
+          background: var(--color-scrim-strong);
           padding: var(--space-sm) var(--space-md);
           z-index: 1;
         }
         .video-title-overlay h3 {
           margin: 0;
           font-size: var(--text-h3);
-          color: var(--color-white-text);
+          color: var(--color-on-media);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;

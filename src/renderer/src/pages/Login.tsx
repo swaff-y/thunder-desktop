@@ -89,7 +89,7 @@ export default function Login() {
         <Card.Body>
           {biometric.remembered && (
             <div className="login-unlock">
-              <Button type="button" className="btn-cta w-100" onClick={() => void handleUnlock()}>
+              <Button type="button" variant="cta" className="w-100" onClick={() => void handleUnlock()}>
                 Unlock with Touch ID
               </Button>
               <p className="login-unlock-divider">or sign in with your password</p>
@@ -151,7 +151,7 @@ export default function Login() {
 
             {error && <Alert id="login-error" className="login-error">{error}</Alert>}
 
-            <Button type="submit" className="btn-cta w-100" disabled={!email || !password}>
+            <Button type="submit" variant="cta" className="w-100" disabled={!email || !password}>
               Login
             </Button>
           </Form>

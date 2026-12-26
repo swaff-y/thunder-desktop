@@ -282,7 +282,7 @@ export default function SettingsModal({ show, onHide }: SettingsModalProps): Rea
         <Button variant="secondary" onClick={handleCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button className="btn-cta" onClick={() => void handleSave()} disabled={saving}>
+        <Button variant="cta" onClick={() => void handleSave()} disabled={saving}>
           Save
         </Button>
       </Modal.Footer>

@@ -60,7 +60,7 @@ export default function GenderFilter({ value, onChange, label }: GenderFilterPro
         .gender-filter .btn-check:checked + .btn {
           background: var(--color-accent);
           border-color: var(--color-accent);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
         }
         .gender-filter .btn-check:focus-visible + .btn {
           box-shadow: none;

@@ -51,7 +51,7 @@ export default function ThemePicker({ value, onChange }: ThemePickerProps): Reac
         }
         .theme-segment.selected {
           background: var(--color-accent);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
         }
         .theme-segment:active:not(.selected) {
           opacity: 0.7;

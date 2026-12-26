@@ -737,7 +737,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           background: var(--color-accent);
           border: none;
           border-radius: var(--radius-xl);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
           cursor: pointer;
           font-size: var(--text-body-sm);
           font-weight: var(--weight-medium);

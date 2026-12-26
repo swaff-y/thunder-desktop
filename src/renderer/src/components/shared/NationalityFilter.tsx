@@ -256,7 +256,7 @@ export default function NationalityFilter({
         }
         .nationality-option[aria-pressed="true"] {
           background: var(--color-accent);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
         }
         .nationality-option:focus-visible {
           outline: 2px solid var(--color-accent-light);

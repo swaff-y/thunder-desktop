@@ -43,7 +43,8 @@ export default function LaunchLock(): React.JSX.Element {
 
           <Button
             type="button"
-            className="btn-cta w-100"
+            variant="cta"
+            className="w-100"
             onClick={handleUnlock}
             disabled={busy}
           >

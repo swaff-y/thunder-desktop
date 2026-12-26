@@ -132,7 +132,7 @@ export default function CartDropdown() {
           height: 18px;
           border-radius: 50%;
           background: var(--color-accent);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
           font-size: 11px;
           font-weight: var(--weight-bold);
           display: flex;
@@ -252,7 +252,7 @@ export default function CartDropdown() {
           border: none;
           border-radius: var(--radius-xl);
           background: var(--color-accent);
-          color: var(--color-white-text);
+          color: var(--color-text-on-accent);
           font-size: var(--text-body-sm);
           font-weight: var(--weight-semibold);
           cursor: pointer;

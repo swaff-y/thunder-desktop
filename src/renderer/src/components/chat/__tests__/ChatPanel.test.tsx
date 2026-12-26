@@ -803,6 +803,35 @@ describe("ChatPanel record update", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("gives the composer back with the caret after a half-typed question", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await user.type(composer(), "half typed");
+    await openForm(user);
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+
+    expect(composer()).toHaveFocus();
+    expect(composer().selectionStart).toBe("half typed".length);
+  });
+
+  it("lets the user edit a composed block that matches the draft already there", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      await openForm(user);
+      await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+      await user.click(within(recordForm()).getByRole("button", { name: "Submit" }));
+    }
+
+    composer().setSelectionRange(0, 0);
+    await user.keyboard("X");
+
+    expect(composer()).toHaveValue("XName:\nAlien");
+    expect(composer().selectionStart).toBe(1);
+  });
+
   it("offers no Submit until a field carries a value", async () => {
     const user = userEvent.setup();
     renderPanel(vi.fn(async () => answer("unused")));

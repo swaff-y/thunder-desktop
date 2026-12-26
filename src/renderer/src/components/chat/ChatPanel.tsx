@@ -280,12 +280,15 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
   }, [draft]);
 
   // The composer unmounts while the record-update form stands in for it, so
-  // the keyboard is handed back once it is drawn again — but only when the
-  // user left the form for it, not when Clear closed it under them.
+  // the keyboard is handed back, caret after the draft, once it is drawn
+  // again — but only when the user left the form for it, not when Clear
+  // closed it under them.
   useEffect(() => {
     if (isFormOpen || !focusComposerRef.current) return;
     focusComposerRef.current = false;
-    composerRef.current?.focus();
+    const composer = composerRef.current;
+    composer?.focus();
+    composer?.setSelectionRange(composer.value.length, composer.value.length);
   }, [isFormOpen]);
 
   function writeDraft(text: string): void {
@@ -370,11 +373,11 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     setIsFormOpen(!isFormOpen);
   }
 
-  // TD-131: the composed block replaces the draft and is not sent. Like a
-  // recalled question it is text the user did not type, so the caret goes
-  // to its end.
+  // TD-131: the composed block replaces the draft and is not sent. The
+  // composer comes back with the caret at its end, as it does on Back to Chat.
   function handleRecordUpdateSubmit(): void {
-    showRecalled(formatRecordUpdate(recordUpdate), null);
+    setRecall(null);
+    writeDraft(formatRecordUpdate(recordUpdate));
     setRecordUpdate(EMPTY_RECORD_UPDATE);
     focusComposerRef.current = true;
     setIsFormOpen(false);

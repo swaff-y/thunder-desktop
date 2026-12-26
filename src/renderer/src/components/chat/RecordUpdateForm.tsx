@@ -4,14 +4,14 @@ import { hasRecordUpdate, type RecordUpdateFields } from "./record-update";
 /** How tall a multiline field stands before it scrolls itself. */
 const FIELD_LINES = 3;
 
-type Field = {
+type FormField = {
   name: keyof RecordUpdateFields;
   label: string;
   /** The actor and tag fields carry one value per line. */
   multiline: boolean;
 };
 
-const FIELDS: readonly Field[] = [
+const FIELDS: readonly FormField[] = [
   { name: "recordId", label: "Record ID", multiline: false },
   { name: "name", label: "Name", multiline: false },
   { name: "maleActors", label: "Male actors", multiline: true },
@@ -80,8 +80,9 @@ export default function RecordUpdateForm({
                   className="record-update-input"
                   type="text"
                   autoComplete="off"
-                  // The pill that opened the form disappears with the
-                  // composer, so the keyboard is handed the first field.
+                  // The composer the user was in has just gone, so the
+                  // keyboard is handed the first field rather than left
+                  // on the pill.
                   autoFocus={field.name === "recordId"}
                   value={value}
                   onChange={handleChange}

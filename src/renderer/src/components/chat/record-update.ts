@@ -24,7 +24,7 @@ export const EMPTY_RECORD_UPDATE: RecordUpdateFields = {
  * One line per real value. A trailing newline is not an empty actor, and
  * neither is the blank line someone leaves between two of them.
  */
-function values(field: string): string[] {
+function fieldLines(field: string): string[] {
   return field
     .split("\n")
     .map((line) => line.trim())
@@ -32,8 +32,8 @@ function values(field: string): string[] {
 }
 
 /** A heading and its values, or nothing — never a heading with nothing under it. */
-function block(heading: string, field: string): string | null {
-  const lines = values(field);
+function headedBlock(heading: string, field: string): string | null {
+  const lines = fieldLines(field);
   return lines.length === 0 ? null : [heading, ...lines].join("\n");
 }
 
@@ -50,11 +50,11 @@ export function hasRecordUpdate(fields: RecordUpdateFields): boolean {
  */
 export function formatRecordUpdate(fields: RecordUpdateFields): string {
   return [
-    block("Update record:", fields.recordId),
-    block("Name:", fields.name),
-    block("add male actors:", fields.maleActors),
-    block("add female actors:", fields.femaleActors),
-    block("add tags:", fields.tags),
+    headedBlock("Update record:", fields.recordId),
+    headedBlock("Name:", fields.name),
+    headedBlock("add male actors:", fields.maleActors),
+    headedBlock("add female actors:", fields.femaleActors),
+    headedBlock("add tags:", fields.tags),
   ]
     .filter((composed): composed is string => composed !== null)
     .join("\n\n");

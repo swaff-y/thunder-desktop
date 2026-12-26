@@ -96,6 +96,35 @@ describe("ChatPanel", () => {
     expect(await within(screen.getByRole("list")).findByText("Nick Cage")).toBeInTheDocument();
   });
 
+  it("renders an answer's markdown list and table", async () => {
+    const user = userEvent.setup();
+    renderPanel(
+      vi.fn(async () =>
+        answer(
+          [
+            "Top actors:",
+            "",
+            "- Nick Cage",
+            "- Tom Hardy",
+            "",
+            "| Actor | Films |",
+            "| --- | --- |",
+            "| Nick Cage | 12 |",
+          ].join("\n")
+        )
+      )
+    );
+
+    await askQuestion(user, "who is popular?");
+
+    const reply = within(transcript());
+    // The transcript is a list of turns, so the answer's items are taken by text.
+    expect(reply.getAllByText(/^(Nick Cage|Tom Hardy)$/, { selector: "li" })).toHaveLength(2);
+    const table = reply.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Films" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "12" })).toBeInTheDocument();
+  });
+
   it("does not send an empty or whitespace-only question", async () => {
     const user = userEvent.setup();
     const send = vi.fn(async () => answer("unused"));

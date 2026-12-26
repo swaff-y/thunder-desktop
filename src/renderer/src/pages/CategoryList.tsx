@@ -226,8 +226,13 @@ export default function CategoryList() {
           bottom: 0;
           left: 0;
           right: 0;
-          background: linear-gradient(transparent, rgba(0,0,0,0.8));
+          background: linear-gradient(transparent, var(--color-scrim-strong));
           padding: var(--space-xl) var(--space-md) var(--space-md);
+        }
+        /* Light's tile backdrop is near-white, so the scrim is at full
+           strength by the time the text starts instead of fading under it. */
+        :root[data-theme="light"] .dlc-overlay {
+          background: linear-gradient(transparent, var(--color-scrim-strong) var(--space-xl));
         }
         .dlc-flag {
           position: absolute;
@@ -237,12 +242,12 @@ export default function CategoryList() {
         .dlc-title {
           font-size: var(--text-body);
           font-weight: var(--weight-semibold);
-          color: var(--color-text);
+          color: var(--color-on-media);
           margin: 0;
         }
         .dlc-desc {
           font-size: var(--text-caption);
-          color: var(--color-text-muted);
+          color: var(--color-on-media-muted);
           margin: var(--space-xs) 0 0;
           overflow: hidden;
           text-overflow: ellipsis;

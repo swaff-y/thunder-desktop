@@ -272,8 +272,16 @@ export default function CategoryList() {
           bottom: 0;
           left: 0;
           right: 0;
-          background: linear-gradient(transparent, rgba(0,0,0,0.8));
-          padding: var(--space-xl) var(--space-md) var(--space-md);
+          --dlc-text-top: var(--space-xl);
+          background: linear-gradient(transparent, var(--color-scrim-strong));
+          padding: var(--dlc-text-top) var(--space-md) var(--space-md);
+        }
+        /* TD-132: in Light the scrim is at full strength where the text
+           starts, so the white text reads at 4.5:1 over any image or the
+           near-white placeholder. Original and Dark keep their longer fade,
+           so they look as they did. */
+        :root[data-theme="light"] .dlc-overlay {
+          background: linear-gradient(transparent, var(--color-scrim-strong) var(--dlc-text-top));
         }
         .dlc-flag {
           position: absolute;
@@ -283,12 +291,12 @@ export default function CategoryList() {
         .dlc-title {
           font-size: var(--text-body);
           font-weight: var(--weight-semibold);
-          color: var(--color-text);
+          color: var(--color-on-media);
           margin: 0;
         }
         .dlc-desc {
           font-size: var(--text-caption);
-          color: var(--color-text-muted);
+          color: var(--color-on-media-muted);
           margin: var(--space-xs) 0 0;
           overflow: hidden;
           text-overflow: ellipsis;

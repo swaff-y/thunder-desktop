@@ -1,16 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { THEME_BACKGROUND, type Theme, type ThemePreference } from '../../../shared/settings'
+import { themeCss } from './themeCss'
 
 // TD-112: the window paints THEME_BACKGROUND before the renderer's CSS loads,
 // so this proves the token it reads is the one thunder-core renders as each
-// palette's --color-bg. Read from disk because vitest's CSS pipeline returns
-// an empty string for `?raw` imports.
-const themeCss = readFileSync(
-  createRequire(import.meta.url).resolve('@swaff-y/thunder-core/theme.css'),
-  'utf8'
-)
+// palette's --color-bg.
 
 function paletteBackground(theme: Theme): string | undefined {
   const block = new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(themeCss)

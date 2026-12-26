@@ -12,6 +12,15 @@ body {
   background: transparent;
 }
 
+/* ─── Media ─── */
+/* thunder-core's --color-on-media has no muted partner, and its 0.5
+   --color-scrim leaves white text at 4:1 over a white image. Like theirs,
+   these stay the same in every theme. */
+:root {
+  --color-on-media-muted: #9d9d9d;
+  --color-scrim-strong:   rgba(0, 0, 0, 0.8);
+}
+
 /* ─── Cards ─── */
 .card {
   background: var(--color-surface);

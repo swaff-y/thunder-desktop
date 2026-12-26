@@ -84,3 +84,22 @@ describe("the franchise fetchers", () => {
     );
   });
 });
+
+/** TD-128: `nationality` is gated by the caller on `config.nationalityFilterable`, as `gender` is. */
+describe("buildListUrl nationality", () => {
+  it("sends the region code", () => {
+    expect(buildListUrl("v1/actor", { nationality: "GB" })).toBe(
+      "v1/actor?limit=50&nationality=GB"
+    );
+  });
+
+  it("omits the key when there is no selection", () => {
+    expect(buildListUrl("v1/actor", { nationality: null })).toBe("v1/actor?limit=50");
+  });
+
+  it("composes with gender and filter", () => {
+    expect(
+      buildListUrl("v1/actor", { filter: "an", gender: "female", nationality: "AU" })
+    ).toBe("v1/actor?limit=50&filter=an&gender=female&nationality=AU");
+  });
+});

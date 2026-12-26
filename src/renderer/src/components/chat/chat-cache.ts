@@ -33,7 +33,7 @@ const RECORD_TOOLS = new Set([
 
 /**
  * Prefixes, not exact keys, so `["records", apiPath, id]` and
- * `["category", apiPath, filter, gender]` both match without the renderer
+ * `["category", apiPath, filter, gender, nationality]` both match without the renderer
  * guessing which list is on screen. Every write gets all four: a rename shows
  * in each of them, an association change moves a record between entity lists,
  * and Halo's `array_check_and_create` manufactures entities from a record

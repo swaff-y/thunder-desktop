@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+import { Link } from "react-router-dom";
 import type { Nationality } from "../../types";
 import { flagEmojiOf } from "../../utils/flagEmoji";
 
@@ -14,15 +16,25 @@ export default function NationalityFlag({
 }: NationalityFlagProps) {
   return (
     <>
-      <span
-        role="img"
-        title={label}
-        aria-label={label}
-        className={className ? `nationality-flag ${className}` : "nationality-flag"}
+      <Link
+        to={`/actors?nationality=${nationality.code}`}
+        className={className ? `nationality-flag-link ${className}` : "nationality-flag-link"}
+        onClick={stopCardClick}
       >
-        {flagEmojiOf(nationality.code)}
-      </span>
+        <span role="img" title={label} aria-label={label} className="nationality-flag">
+          {flagEmojiOf(nationality.code)}
+        </span>
+      </Link>
       <style>{`
+        .nationality-flag-link {
+          display: inline-flex;
+          border-radius: 50%;
+          text-decoration: none;
+        }
+        .nationality-flag-link:focus-visible {
+          outline: 2px solid var(--color-accent-light);
+          outline-offset: 2px;
+        }
         .nationality-flag {
           display: inline-flex;
           align-items: center;
@@ -40,4 +52,9 @@ export default function NationalityFlag({
       `}</style>
     </>
   );
+}
+
+/** TD-128: every flag sits on a clickable card, which must not open as well. */
+function stopCardClick(event: MouseEvent<HTMLAnchorElement>) {
+  event.stopPropagation();
 }

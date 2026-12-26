@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import DesktopCard from "../DesktopCard";
 import { CartProvider } from "../../../hooks/useCart";
 import type { ContentRecord } from "../../../types";
@@ -15,6 +15,10 @@ const record: ContentRecord = {
   images: [],
 };
 
+function ActorsPage() {
+  return <div>actors page {useLocation().search}</div>;
+}
+
 function renderCard(card: ContentRecord = record) {
   const tree = (shown: ContentRecord) => (
     <CartProvider>
@@ -22,6 +26,7 @@ function renderCard(card: ContentRecord = record) {
         <Routes>
           <Route path="/" element={<DesktopCard record={shown} />} />
           <Route path="/watch/:id" element={<div>watch page</div>} />
+          <Route path="/actors" element={<ActorsPage />} />
         </Routes>
       </MemoryRouter>
     </CartProvider>
@@ -45,12 +50,19 @@ describe("DesktopCard nationality flags", () => {
     expect(await screen.findByRole("img", { name: "Australian: Anna" })).toBeInTheDocument();
   });
 
-  it("opens the record when the flag is clicked", async () => {
+  it("opens Actors filtered by the flag's nationality, not the record", async () => {
     renderCard();
 
-    await userEvent.click(await screen.findByRole("img", { name: "Australian: Anna" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Australian: Anna" }));
 
-    expect(screen.getByText("watch page")).toBeInTheDocument();
+    expect(screen.getByText("actors page ?nationality=AU")).toBeInTheDocument();
+    expect(screen.queryByText("watch page")).not.toBeInTheDocument();
+  });
+
+  it("keeps the actor names in the flag's title", async () => {
+    renderCard();
+
+    expect(await screen.findByTitle("Australian: Anna")).toBeInTheDocument();
   });
 
   it("toggles the queue button without opening the record", async () => {

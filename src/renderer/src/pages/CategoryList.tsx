@@ -1,14 +1,17 @@
 // Desktop-only port — web-thunder's mobile branch is intentionally dropped (TD-012).
 import { useEffect, useRef, useCallback, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Row, Col } from "react-bootstrap";
 import { useCategoryList } from "../hooks/useCategories";
 import { useListFilter } from "../hooks/useListFilter";
+import { useNationalities } from "../hooks/useNationalities";
 import { getCategoryConfig, processedImageUrl } from "../types";
-import type { ActorGender } from "../types";
+import type { ActorGender, Nationality } from "../types";
+import { regionCodeOf } from "../utils/flagEmoji";
 import { trackEntityClick } from "../api/halo";
 import FilterBar from "../components/shared/FilterBar";
 import GenderFilter from "../components/shared/GenderFilter";
+import NationalityFilter from "../components/shared/NationalityFilter";
 import NationalityFlag from "../components/shared/NationalityFlag";
 import LoadMore from "../components/shared/LoadMore";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
@@ -33,6 +36,33 @@ export default function CategoryList() {
   // Gender only exists on actors, so nothing else can ever put it on the wire.
   const activeGender = config?.genderFilterable ? gender : null;
 
+  // TD-128: the URL is the selection, so a flag's `/actors?nationality=GB`
+  // link opens the list filtered, and leaving for another category drops it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const nationalityCode = config?.nationalityFilterable
+    ? regionCodeOf(searchParams.get("nationality"))
+    : null;
+  const nationalities = useNationalities(!!config?.nationalityFilterable);
+  // Until the options arrive the code stands in for the name, so the control
+  // never reads "All nationalities" over a filtered list.
+  const nationality: Nationality | null = nationalityCode
+    ? (nationalities.data?.find((option) => option.code === nationalityCode) ?? {
+        code: nationalityCode,
+        displayName: nationalityCode,
+      })
+    : null;
+
+  function handleNationalityChange(choice: Nationality | null) {
+    setSearchParams(
+      (params) => {
+        if (choice) params.set("nationality", choice.code);
+        else params.delete("nationality");
+        return params;
+      },
+      { replace: true }
+    );
+  }
+
   const {
     data,
     isLoading,
@@ -46,7 +76,8 @@ export default function CategoryList() {
     config?.apiPath ?? "",
     !!config,
     debouncedFilter,
-    activeGender
+    activeGender,
+    nationalityCode
   );
 
   const items = data?.pages.flatMap((page) => page.data) ?? [];
@@ -87,14 +118,14 @@ export default function CategoryList() {
         color: "var(--color-text-muted)",
       }}
     >
-      {emptyMessage(config.label.toLowerCase(), filterValue, activeGender)}
+      {emptyMessage(config.label.toLowerCase(), filterValue, activeGender, nationality)}
     </div>
   );
 
   return (
     <div>
       <h1 className="page-title">{config.label}</h1>
-      {(config.filterable || config.genderFilterable) && (
+      {(config.filterable || config.genderFilterable || config.nationalityFilterable) && (
         <div className="category-controls">
           {config.filterable && (
             <FilterBar
@@ -107,6 +138,15 @@ export default function CategoryList() {
             <GenderFilter
               value={gender}
               onChange={setGender}
+              label={config.label.toLowerCase()}
+            />
+          )}
+          {config.nationalityFilterable && (
+            <NationalityFilter
+              value={nationality}
+              onChange={handleNationalityChange}
+              options={nationalities.data ?? []}
+              unavailable={nationalities.isError}
               label={config.label.toLowerCase()}
             />
           )}
@@ -188,6 +228,10 @@ export default function CategoryList() {
           flex: 1 1 260px;
           margin-bottom: 0;
         }
+        .category-controls .nationality-filter {
+          flex: 0 1 14rem;
+          min-width: 0;
+        }
         .desktop-list-card {
           cursor: pointer;
           border-radius: var(--radius-lg);
@@ -260,13 +304,18 @@ export default function CategoryList() {
   );
 }
 
-/** Names whichever filters emptied the list, and never `starting with ""`. */
+/**
+ * Names whichever filters emptied the list, and never `starting with ""`.
+ * "British female actors" reads as one description of who was looked for.
+ */
 function emptyMessage(
   label: string,
   filter: string,
-  gender: ActorGender | null
+  gender: ActorGender | null,
+  nationality: Nationality | null
 ): string {
-  const noun = gender ? `${gender} ${label}` : label;
+  const who = [nationality?.displayName, gender].filter(Boolean).join(" ");
+  const noun = who ? `${who} ${label}` : label;
   if (filter) return `No ${noun} starting with "${filter}"`;
-  return gender ? `No ${noun}` : "No items";
+  return who ? `No ${noun}` : "No items";
 }

@@ -9,6 +9,7 @@ import type {
   AvatarRef,
   EntityDetail,
   LoginResponse,
+  Nationality,
   StatsEntityType,
   StatsGranularity,
   StatsEventType,
@@ -28,6 +29,8 @@ interface PaginationParams {
   limit?: number;
   filter?: string;
   gender?: ActorGender | null;
+  /** An ISO 3166-1 alpha-2 code; the caller gates it on `config.nationalityFilterable`. */
+  nationality?: string | null;
 }
 
 type HaloRecord = Omit<ContentRecord, "actors" | "tags"> & {
@@ -45,7 +48,7 @@ function parseRecordPage(page: PaginatedResponse<HaloRecord>): PaginatedResponse
 
 export function buildListUrl(
   basePath: string,
-  { lastEvaluatedKey, limit = 50, filter, gender }: PaginationParams
+  { lastEvaluatedKey, limit = 50, filter, gender, nationality }: PaginationParams
 ): string {
   const params = new URLSearchParams({ limit: String(limit) });
   if (lastEvaluatedKey) params.set("start_key", lastEvaluatedKey);
@@ -54,6 +57,7 @@ export function buildListUrl(
   // Only `/v1/actor` takes `gender`; this helper cannot tell which path it is
   // building, so the caller gates it on `config.genderFilterable`.
   if (gender === "male" || gender === "female") params.set("gender", gender);
+  if (nationality) params.set("nationality", nationality);
   return `${basePath}?${params}`;
 }
 
@@ -271,6 +275,11 @@ export function fetchCategoryRecords(
   params: PaginationParams
 ) {
   return recordFetchers[apiPath](id, params);
+}
+
+/** Halo's whole permitted set (HALO-268): never paged, never filtered. */
+export function fetchNationalities() {
+  return client.get<{ data: Nationality[] }>("v1/nationality").then((r) => r.data.data);
 }
 
 // Record actions

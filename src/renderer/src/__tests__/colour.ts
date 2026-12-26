@@ -1,20 +1,23 @@
+import { THEME_BACKGROUND, type Theme } from '../../../shared/settings'
+
 export type Rgba = [number, number, number, number]
 
 export const WHITE: Rgba = [255, 255, 255, 1]
 
-const THEME_BLOCK = /:root\[data-theme="([a-z]+)"\]\s*\{([^}]*)\}/g
+export const THEMES = Object.keys(THEME_BACKGROUND) as Theme[]
 
-export const THEMES = ['original', 'light', 'dark'] as const
-export type Theme = (typeof THEMES)[number]
+// The body of thunder-core's `:root[data-theme="<theme>"]` palette block.
+export function themeBlock(css: string, theme: Theme): string | undefined {
+  return new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1]
+}
 
 // Looks a token up in the theme's own block first, then in the first
 // definition anywhere in the CSS (the theme-invariant :root block).
 export function tokenReader(css: string): (name: string, theme?: Theme) => Rgba {
-  const themed = new Map([...css.matchAll(THEME_BLOCK)].map(([, theme, body]) => [theme, body]))
-
   return (name, theme) => {
     const pattern = new RegExp(`--${name}:\\s*([^;]+);`)
-    const value = (theme && pattern.exec(themed.get(theme) ?? '')?.[1]) ?? pattern.exec(css)?.[1]
+    const themed = theme && pattern.exec(themeBlock(css, theme) ?? '')?.[1]
+    const value = themed || pattern.exec(css)?.[1]
     if (!value) throw new Error(`--${name} is not defined${theme ? ` for ${theme}` : ''}`)
     return parseColour(value.trim())
   }

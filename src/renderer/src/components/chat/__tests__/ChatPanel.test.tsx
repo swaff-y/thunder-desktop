@@ -748,6 +748,160 @@ describe("ChatPanel composer", () => {
   });
 });
 
+/**
+ * TD-131: the Record Update form from web's WT-020. It writes a draft and
+ * never a question — the user reads the composed block and presses Ask.
+ */
+describe("ChatPanel record update", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  function recordForm(): HTMLElement {
+    return screen.getByRole("form", { name: "Record update" });
+  }
+
+  async function openForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(screen.getByRole("button", { name: "Record Update" }));
+  }
+
+  it("swaps the composer for the five fields, and Back to Chat swaps it back", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+
+    expect(screen.queryByLabelText("Ask the catalogue")).not.toBeInTheDocument();
+    const form = within(recordForm());
+    for (const label of ["Record ID", "Name", "Male actors", "Female actors", "Tags"]) {
+      expect(form.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(form.getByLabelText("Record ID")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+
+    expect(screen.queryByRole("form", { name: "Record update" })).not.toBeInTheDocument();
+    expect(composer()).toHaveFocus();
+  });
+
+  it("writes the composed block into the draft on Submit and sends nothing", async () => {
+    const user = userEvent.setup();
+    const send = vi.fn(async () => answer("unused"));
+    renderPanel(send);
+
+    await openForm(user);
+    const form = within(recordForm());
+    await user.type(form.getByLabelText("Record ID"), "rec_1138");
+    await user.type(form.getByLabelText("Male actors"), "Tom Skerritt{Enter}John Hurt");
+    await user.click(form.getByRole("button", { name: "Submit" }));
+
+    expect(composer()).toHaveValue("Update record:\nrec_1138\n\nadd male actors:\nTom Skerritt\nJohn Hurt");
+    expect(composer()).toHaveFocus();
+    expect(sessionStorage.getItem("thunder_chat_draft")).toBe(
+      "Update record:\nrec_1138\n\nadd male actors:\nTom Skerritt\nJohn Hurt"
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("gives the composer back with the caret after a half-typed question", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await user.type(composer(), "half typed");
+    await openForm(user);
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+
+    expect(composer()).toHaveFocus();
+    expect(composer().selectionStart).toBe("half typed".length);
+  });
+
+  it("lets the user edit a composed block that matches the draft already there", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      await openForm(user);
+      await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+      await user.click(within(recordForm()).getByRole("button", { name: "Submit" }));
+    }
+
+    composer().setSelectionRange(0, 0);
+    await user.keyboard("X");
+
+    expect(composer()).toHaveValue("XName:\nAlien");
+    expect(composer().selectionStart).toBe(1);
+  });
+
+  it("offers no Submit until a field carries a value", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+    const submit = within(recordForm()).getByRole("button", { name: "Submit" });
+    expect(submit).toBeDisabled();
+
+    await user.type(within(recordForm()).getByLabelText("Tags"), "   ");
+    expect(submit).toBeDisabled();
+
+    await user.type(within(recordForm()).getByLabelText("Tags"), "sci-fi");
+    expect(submit).toBeEnabled();
+  });
+
+  it("empties the form it just composed, and Back to Chat keeps one half filled", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+    await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+    await openForm(user);
+    expect(within(recordForm()).getByLabelText("Name")).toHaveValue("Alien");
+
+    await user.click(within(recordForm()).getByRole("button", { name: "Submit" }));
+    await openForm(user);
+    expect(within(recordForm()).getByLabelText("Name")).toHaveValue("");
+  });
+
+  it("resets the form on Clear and gives the composer back", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+    await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(composer()).toBeInTheDocument();
+    await openForm(user);
+    expect(within(recordForm()).getByLabelText("Name")).toHaveValue("");
+  });
+
+  it("goes from the composer to a filled draft with the keyboard alone", async () => {
+    const user = userEvent.setup();
+    const send = vi.fn(async () => answer("unused"));
+    renderPanel(send);
+
+    composer().focus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Record Update" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await user.keyboard("rec_1");
+    await user.tab();
+    await user.keyboard("Alien");
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.keyboard("sci-fi");
+    await user.tab();
+    expect(within(recordForm()).getByRole("button", { name: "Submit" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(composer()).toHaveFocus();
+    expect(composer()).toHaveValue("Update record:\nrec_1\n\nName:\nAlien\n\nadd tags:\nsci-fi");
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("ChatPanel turn progress", () => {
   function statusLine(): HTMLElement {
     return screen.getByRole("status");

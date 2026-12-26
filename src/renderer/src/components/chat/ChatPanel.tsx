@@ -10,6 +10,8 @@ import ActionCardQueue from "./ActionCardQueue";
 import ActionCardRecord from "./ActionCardRecord";
 import ActionCardUpload from "./ActionCardUpload";
 import ActionRowImage from "./ActionRowImage";
+import RecordUpdateForm from "./RecordUpdateForm";
+import { EMPTY_RECORD_UPDATE, formatRecordUpdate, type RecordUpdateFields } from "./record-update";
 import type { ListRow } from "@swaff-y/thunder-core";
 
 function openLink(url: string): void {
@@ -236,9 +238,12 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
   const [draft, setDraft] = useState(loadDraft);
   const [recall, setRecall] = useState<HistoryWalk | null>(null);
   const [expanded, setExpanded] = useState<ChatAction | null>(null);
+  const [recordUpdate, setRecordUpdate] = useState<RecordUpdateFields>(EMPTY_RECORD_UPDATE);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const transcriptRef = useRef<HTMLOListElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const caretToEndRef = useRef(true);
+  const focusComposerRef = useRef(false);
 
   const isPending = status.state !== "idle";
   const lastAnswer = turns.at(-1)?.answer;
@@ -273,6 +278,18 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     const composer = composerRef.current;
     composer?.setSelectionRange(composer.value.length, composer.value.length);
   }, [draft]);
+
+  // The composer unmounts while the record-update form stands in for it, so
+  // the keyboard is handed back, caret after the draft, once it is drawn
+  // again — but only when the user left the form for it, not when Clear
+  // closed it under them.
+  useEffect(() => {
+    if (isFormOpen || !focusComposerRef.current) return;
+    focusComposerRef.current = false;
+    const composer = composerRef.current;
+    composer?.focus();
+    composer?.setSelectionRange(composer.value.length, composer.value.length);
+  }, [isFormOpen]);
 
   function writeDraft(text: string): void {
     setDraft(text);
@@ -345,7 +362,25 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     setExpanded(null);
     setRecall(null);
     writeDraft("");
+    setRecordUpdate(EMPTY_RECORD_UPDATE);
+    setIsFormOpen(false);
     clear();
+  }
+
+  // Back to Chat keeps what is half filled; only Submit and Clear empty it.
+  function handleToggleForm(): void {
+    focusComposerRef.current = isFormOpen;
+    setIsFormOpen(!isFormOpen);
+  }
+
+  // TD-131: the composed block replaces the draft and is not sent. The
+  // composer comes back with the caret at its end, as it does on Back to Chat.
+  function handleRecordUpdateSubmit(): void {
+    setRecall(null);
+    writeDraft(formatRecordUpdate(recordUpdate));
+    setRecordUpdate(EMPTY_RECORD_UPDATE);
+    focusComposerRef.current = true;
+    setIsFormOpen(false);
   }
 
   function handleRetry(turn: ChatTurn): void {
@@ -421,31 +456,46 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           noise. It is ordinary content, reached at rest. */}
       <p className="chat-usage">{usageSummary}</p>
 
-      <form className="chat-composer" onSubmit={handleSubmit} inert={covered}>
-        <label className="chat-label" htmlFor={COMPOSER_INPUT_ID}>
-          Ask the catalogue
-        </label>
-        <textarea
-          id={COMPOSER_INPUT_ID}
-          ref={composerRef}
-          className="chat-input"
-          rows={1}
-          autoComplete="off"
-          value={draft}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          disabled={isPending}
+      <div className="chat-record-toggle" inert={covered}>
+        <button type="button" className="chat-pill" onClick={handleToggleForm}>
+          {isFormOpen ? "Back to Chat" : "Record Update"}
+        </button>
+      </div>
+
+      {isFormOpen ? (
+        <RecordUpdateForm
+          fields={recordUpdate}
+          onChange={setRecordUpdate}
+          onSubmit={handleRecordUpdateSubmit}
+          inert={covered}
         />
-        {isPending ? (
-          <button type="button" className="chat-submit" onClick={cancel}>
-            Stop
-          </button>
-        ) : (
-          <button type="submit" className="chat-submit" disabled={!draft.trim()}>
-            Ask
-          </button>
-        )}
-      </form>
+      ) : (
+        <form className="chat-composer" onSubmit={handleSubmit} inert={covered}>
+          <label className="chat-label" htmlFor={COMPOSER_INPUT_ID}>
+            Ask the catalogue
+          </label>
+          <textarea
+            id={COMPOSER_INPUT_ID}
+            ref={composerRef}
+            className="chat-input"
+            rows={1}
+            autoComplete="off"
+            value={draft}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            disabled={isPending}
+          />
+          {isPending ? (
+            <button type="button" className="chat-submit" onClick={cancel}>
+              Stop
+            </button>
+          ) : (
+            <button type="submit" className="chat-submit" disabled={!draft.trim()}>
+              Ask
+            </button>
+          )}
+        </form>
+      )}
 
       {/* Covers the transcript and the composer and nothing else — the
           drawer's own header stays reachable, so `Widen` still works and
@@ -624,9 +674,29 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           cursor: default;
           opacity: 0.5;
         }
+        .chat-record-toggle {
+          border-top: 1px solid var(--color-border);
+          display: flex;
+          padding: var(--space-sm) var(--space-md) 0;
+        }
+        .chat-pill {
+          background: none;
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-xl);
+          color: var(--color-text-muted);
+          cursor: pointer;
+          font-size: var(--text-caption);
+          padding: var(--space-xs) var(--space-md);
+        }
+        .chat-pill:hover,
+        .chat-pill:focus-visible {
+          border-color: var(--color-accent);
+          color: var(--color-text);
+        }
+        /* The rule above the composer is the toggle's, so it stays put when
+           the record-update form takes the composer's place. */
         .chat-composer {
           align-items: flex-end;
-          border-top: 1px solid var(--color-border);
           display: flex;
           flex: none;
           gap: var(--space-sm);

@@ -118,6 +118,7 @@ describe("ChatPanel", () => {
     await askQuestion(user, "who is popular?");
 
     const reply = within(transcript());
+    // The transcript is a list of turns, so the answer's items are taken by text.
     expect(reply.getAllByText(/^(Nick Cage|Tom Hardy)$/, { selector: "li" })).toHaveLength(2);
     const table = reply.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Films" })).toBeInTheDocument();

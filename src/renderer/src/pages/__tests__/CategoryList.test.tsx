@@ -345,6 +345,15 @@ describe("CategoryList nationality filter", () => {
     expect(nationalityParams()).toEqual([null]);
   });
 
+  it("drops a well-formed code Halo does not list once the options arrive", async () => {
+    renderCategory("actors?nationality=ZZ");
+
+    expect(
+      await screen.findByRole("button", { name: "Filter actors by nationality: All nationalities" })
+    ).toBeInTheDocument();
+    await waitFor(() => expect(nationalityParams().at(-1)).toBeNull());
+  });
+
   it("never sends a nationality for a category without the picker", async () => {
     renderCategory("movies?nationality=GB");
     await screen.findByText("Anna");

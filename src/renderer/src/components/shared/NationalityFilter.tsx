@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { IoChevronDown } from "react-icons/io5";
 import type { Nationality } from "../../types";
 
@@ -13,6 +13,20 @@ interface NationalityFilterProps {
 
 const ALL_NATIONALITIES = "All nationalities";
 const NATIONALITIES_UNAVAILABLE = "Nationalities unavailable";
+
+interface NationalityOptionProps {
+  text: string;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+function NationalityOption({ text, selected, onSelect }: NationalityOptionProps) {
+  return (
+    <button type="button" className="nationality-option" aria-pressed={selected} onClick={onSelect}>
+      {text}
+    </button>
+  );
+}
 
 /**
  * TD-128: web-thunder's NationalityFilter (WT-013). A searchable dialog rather
@@ -82,18 +96,8 @@ export default function NationalityFilter({
     if (event.target === event.currentTarget) close();
   }
 
-  function option(key: string, text: string, selected: boolean, choice: Nationality | null) {
-    return (
-      <button
-        key={key}
-        type="button"
-        className="nationality-option"
-        aria-pressed={selected}
-        onClick={() => select(choice)}
-      >
-        {text}
-      </button>
-    );
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
+    setSearch(event.target.value);
   }
 
   return (
@@ -129,20 +133,24 @@ export default function NationalityFilter({
                 aria-label="Search nationalities"
                 maxLength={30}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
           )}
           <div className="nationality-options">
-            {option("all", ALL_NATIONALITIES, value === null, null)}
-            {matches.map((nationality) =>
-              option(
-                nationality.code,
-                nationality.displayName,
-                nationality.code === value?.code,
-                nationality
-              )
-            )}
+            <NationalityOption
+              text={ALL_NATIONALITIES}
+              selected={value === null}
+              onSelect={() => select(null)}
+            />
+            {matches.map((nationality) => (
+              <NationalityOption
+                key={nationality.code}
+                text={nationality.displayName}
+                selected={nationality.code === value?.code}
+                onSelect={() => select(nationality)}
+              />
+            ))}
             {matches.length === 0 && emptyMessage && (
               <p className="nationality-empty">{emptyMessage}</p>
             )}

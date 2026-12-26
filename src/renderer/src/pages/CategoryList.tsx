@@ -39,18 +39,19 @@ export default function CategoryList() {
   // TD-128: the URL is the selection, so a flag's `/actors?nationality=GB`
   // link opens the list filtered, and leaving for another category drops it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const nationalityCode = config?.nationalityFilterable
+  const urlCode = config?.nationalityFilterable
     ? regionCodeOf(searchParams.get("nationality"))
     : null;
   const nationalities = useNationalities(!!config?.nationalityFilterable);
   // Until the options arrive the code stands in for the name, so the control
-  // never reads "All nationalities" over a filtered list.
-  const nationality: Nationality | null = nationalityCode
-    ? (nationalities.data?.find((option) => option.code === nationalityCode) ?? {
-        code: nationalityCode,
-        displayName: nationalityCode,
-      })
-    : null;
+  // never reads "All nationalities" over a filtered list. Once they arrive, a
+  // well-formed code Halo does not list is ignored like a malformed one.
+  const nationality: Nationality | null = !urlCode
+    ? null
+    : nationalities.data
+      ? (nationalities.data.find((option) => option.code === urlCode) ?? null)
+      : { code: urlCode, displayName: urlCode };
+  const nationalityCode = nationality?.code ?? null;
 
   function handleNationalityChange(choice: Nationality | null) {
     setSearchParams(
@@ -105,6 +106,7 @@ export default function CategoryList() {
   }, [handleIntersection]);
 
   if (!config) return <ErrorState message={`Unknown category: ${category}`} />;
+  const listLabel = config.label.toLowerCase();
 
   // A gender-filtered page can come back shorter than `limit` with a cursor
   // still set, so an empty run of pages is only the end once `hasNextPage` is
@@ -118,7 +120,7 @@ export default function CategoryList() {
         color: "var(--color-text-muted)",
       }}
     >
-      {emptyMessage(config.label.toLowerCase(), filterValue, activeGender, nationality)}
+      {emptyMessage(listLabel, filterValue, activeGender, nationality)}
     </div>
   );
 
@@ -131,14 +133,14 @@ export default function CategoryList() {
             <FilterBar
               value={filterValue}
               onChange={setFilterValue}
-              placeholder={`Find ${config.label.toLowerCase()} — starts with...`}
+              placeholder={`Find ${listLabel} — starts with...`}
             />
           )}
           {config.genderFilterable && (
             <GenderFilter
               value={gender}
               onChange={setGender}
-              label={config.label.toLowerCase()}
+              label={listLabel}
             />
           )}
           {config.nationalityFilterable && (
@@ -147,7 +149,7 @@ export default function CategoryList() {
               onChange={handleNationalityChange}
               options={nationalities.data ?? []}
               unavailable={nationalities.isError}
-              label={config.label.toLowerCase()}
+              label={listLabel}
             />
           )}
         </div>

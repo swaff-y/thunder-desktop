@@ -5,6 +5,7 @@ import { IoAddCircleOutline, IoRemoveCircleOutline } from "react-icons/io5";
 import { useCart } from "../../hooks/useCart";
 import FranchiseChip from "../shared/FranchiseChip";
 import NationalityFlags from "../shared/NationalityFlags";
+import SignedImage from "../shared/SignedImage";
 import { hasUrl, type ContentRecord } from "../../types";
 
 interface DesktopCardProps {
@@ -20,11 +21,13 @@ interface CardImageProps {
 }
 
 function CardImage({ src, alt, isActive }: CardImageProps) {
+  const className = `carousel-img ${isActive ? "active" : ""}`;
   return (
-    <img
+    <SignedImage
       src={src}
       alt={alt}
-      className={`carousel-img ${isActive ? "active" : ""}`}
+      className={className}
+      fallback={<div className={`${className} desktop-card-placeholder`}>No Image</div>}
     />
   );
 }

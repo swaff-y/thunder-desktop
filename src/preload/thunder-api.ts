@@ -365,6 +365,20 @@ export interface ThunderApi {
   invoke: (channel: string, ...args: unknown[]) => Promise<unknown>
 }
 
+/**
+ * A main → renderer push channel as a subscription: the returned function
+ * removes exactly the listener it added.
+ */
+function subscribe<T>(channel: string): (callback: (value: T) => void) => () => void {
+  return (callback) => {
+    const handler = (_event: unknown, value: T): void => callback(value)
+    ipcRenderer.on(channel, handler)
+    return (): void => {
+      ipcRenderer.removeListener(channel, handler)
+    }
+  }
+}
+
 export const thunderApi: ThunderApi = {
   platform: process.platform,
   auth: {
@@ -392,36 +406,11 @@ export const thunderApi: ThunderApi = {
     ask: (request) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatAsk, request),
     cancel: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatCancel),
     clear: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatClear),
-    onStatus: (callback) => {
-      const handler = (_event: unknown, status: ChatStatus): void => callback(status)
-      ipcRenderer.on(THUNDER_IPC_CHANNELS.chatStatus, handler)
-      return (): void => {
-        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatStatus, handler)
-      }
-    },
-    onUsage: (callback) => {
-      const handler = (_event: unknown, usage: TurnUsage): void => callback(usage)
-      ipcRenderer.on(THUNDER_IPC_CHANNELS.chatUsage, handler)
-      return (): void => {
-        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatUsage, handler)
-      }
-    },
-    onConversation: (callback) => {
-      const handler = (_event: unknown, conversation: ConversationRef): void =>
-        callback(conversation)
-      ipcRenderer.on(THUNDER_IPC_CHANNELS.chatConversation, handler)
-      return (): void => {
-        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatConversation, handler)
-      }
-    },
+    onStatus: subscribe<ChatStatus>(THUNDER_IPC_CHANNELS.chatStatus),
+    onUsage: subscribe<TurnUsage>(THUNDER_IPC_CHANNELS.chatUsage),
+    onConversation: subscribe<ConversationRef>(THUNDER_IPC_CHANNELS.chatConversation),
     capabilities: () => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatCapabilities),
-    onTurnId: (callback) => {
-      const handler = (_event: unknown, turnId: string): void => callback(turnId)
-      ipcRenderer.on(THUNDER_IPC_CHANNELS.chatTurnId, handler)
-      return (): void => {
-        ipcRenderer.removeListener(THUNDER_IPC_CHANNELS.chatTurnId, handler)
-      }
-    },
+    onTurnId: subscribe<string>(THUNDER_IPC_CHANNELS.chatTurnId),
     mintUpload: (turnId) => ipcRenderer.invoke(THUNDER_IPC_CHANNELS.chatMintUpload, turnId)
   },
   invoke: (channel, ...args) => {

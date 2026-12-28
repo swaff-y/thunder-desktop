@@ -18,9 +18,7 @@ import type {
   Capabilities,
   ChatAskResult,
   ChatHistoryTurn,
-  ChatStatus,
   ConversationRef,
-  TurnUsage,
   UploadMint,
   ViewContext
 } from '@swaff-y/thunder-core/headless'
@@ -211,6 +209,17 @@ export function registerChatHandlers(): void {
     const controller = new AbortController()
     inFlight = controller
 
+    // Every push this turn makes goes through here, so a superseded or
+    // cancelled turn cannot drive the spinner, usage, conversation or turn
+    // id of the question that replaced it. For usage (TD-072) the dropped
+    // value is a stale snapshot, not the money: the server already counted
+    // the superseded turn's tokens into the conversation total.
+    const pushWhileLive =
+      (channel: string) =>
+      (value: unknown): void => {
+        if (!controller.signal.aborted) sendToFocused(channel, value)
+      }
+
     try {
       // TD-114: `startTurn`, not `ask`, because only it reports the turn id.
       // Without a `detachSignal` it always settles.
@@ -220,41 +229,16 @@ export function registerChatHandlers(): void {
         // from the body entirely when absent — `null` is a different request.
         view: request.view,
         signal: controller.signal,
-        // A superseded or cancelled turn must not drive the spinner for
-        // the question that replaced it.
-        onStatus: (status: ChatStatus) => {
-          if (!controller.signal.aborted) {
-            sendToFocused(THUNDER_IPC_CHANNELS.chatStatus, status)
-          }
-        },
-        // TD-072: same guard, for a different reason. A superseded turn did
-        // spend its tokens and the server has already counted them into the
-        // conversation total, so the turn that replaced it will report them.
-        // What is dropped here is a stale snapshot, not the money.
-        onUsage: (usage: TurnUsage) => {
-          if (!controller.signal.aborted) {
-            sendToFocused(THUNDER_IPC_CHANNELS.chatUsage, usage)
-          }
-        },
+        onStatus: pushWhileLive(THUNDER_IPC_CHANNELS.chatStatus),
+        onUsage: pushWhileLive(THUNDER_IPC_CHANNELS.chatUsage),
+        // TD-114: the upload card mints by turn, so the renderer needs the id.
+        onTurnId: pushWhileLive(THUNDER_IPC_CHANNELS.chatTurnId),
         // TD-073: main holds the client but nothing that survives a reload,
         // so the conversation the renderer restored is what this turn
-        // continues. Absent on the first question of a fresh install.
+        // continues, and the one it mints goes back to be persisted. Absent
+        // on the first question of a fresh install.
         conversation: request.conversation,
-        // TD-114: the upload card mints by turn, so the renderer needs the id.
-        // Same guard: a superseded turn's id must not replace the live one's.
-        onTurnId: (turnId: string) => {
-          if (!controller.signal.aborted) {
-            sendToFocused(THUNDER_IPC_CHANNELS.chatTurnId, turnId)
-          }
-        },
-        // The other direction, and the same guard as `onUsage` for the same
-        // reason: a superseded turn's conversation must not overwrite the
-        // one the turn that replaced it is answering against.
-        onConversation: (conversation: ConversationRef) => {
-          if (!controller.signal.aborted) {
-            sendToFocused(THUNDER_IPC_CHANNELS.chatConversation, conversation)
-          }
-        }
+        onConversation: pushWhileLive(THUNDER_IPC_CHANNELS.chatConversation)
       })
       return outcome.state === 'settled' ? outcome.result : CANCELLED_RESULT
     } finally {

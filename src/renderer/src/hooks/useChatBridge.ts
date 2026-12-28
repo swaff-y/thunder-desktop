@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type {
-  Capabilities,
-  ChatStatus,
-  ConversationRef,
-  TurnUsage,
-} from "@swaff-y/thunder-core";
-import type { ChatSend } from "@swaff-y/thunder-core";
+import type { Capabilities, ChatSend, ChatStatus, TurnLifecycle } from "@swaff-y/thunder-core";
+
+/**
+ * Where one turn's pushes land. The store supplies them per `send`: main
+ * polls the turn, so status (TD-056), usage (TD-072), the minted
+ * conversation (TD-073) and the turn id the upload card mints by (TD-114)
+ * all arrive as messages rather than as the return value.
+ */
+type TurnSinks = TurnLifecycle & { onStatus: (status: ChatStatus) => void };
 
 interface ChatBridge {
   send: ChatSend;
@@ -31,59 +33,35 @@ interface ChatBridge {
  * transcript; this hook owns the wire, so the store stays testable with a
  * plain function in place of `window.thunder`.
  *
- * The status, usage, conversation and turn id channels are each a single
- * subscription held for the life of the component. Each `send` parks its
- * own listeners for the duration of the turn, so a tick that arrives late
- * is dropped rather than attributed to the next question.
+ * Each push channel is a single subscription held for the life of the
+ * component, routed to the live turn's sinks. Each `send` parks its own
+ * sinks for the duration of the turn, so a tick that arrives late is
+ * dropped rather than attributed to the next question.
  */
 export function useChatBridge(): ChatBridge {
-  const statusRef = useRef<((status: ChatStatus) => void) | null>(null);
-  const usageRef = useRef<((usage: TurnUsage) => void) | null>(null);
-  const conversationRef = useRef<((conversation: ConversationRef) => void) | null>(null);
-  const turnIdRef = useRef<((turnId: string) => void) | null>(null);
-  // Which turn owns the slots above. A superseded turn settles *after*
-  // the one that replaced it has already claimed them, so it has to prove
-  // the sinks are still its own before clearing them — otherwise it takes
-  // the live turn's spinner and its cost report down with it.
-  const currentTurn = useRef(0);
+  // The live turn's sinks. A superseded turn settles *after* the one that
+  // replaced it has already claimed this slot, so it clears the slot only
+  // while it still holds its own sinks — otherwise it takes the live turn's
+  // spinner and its cost report down with it.
+  const sinks = useRef<TurnSinks | null>(null);
 
   useEffect(() => {
-    return window.thunder.chat.onStatus((status) => {
-      statusRef.current?.(status);
-    });
-  }, []);
-
-  useEffect(() => {
-    return window.thunder.chat.onUsage((usage) => {
-      usageRef.current?.(usage);
-    });
-  }, []);
-
-  useEffect(() => {
-    return window.thunder.chat.onConversation((conversation) => {
-      conversationRef.current?.(conversation);
-    });
-  }, []);
-
-  useEffect(() => {
-    return window.thunder.chat.onTurnId((turnId) => {
-      turnIdRef.current?.(turnId);
-    });
+    const { chat } = window.thunder;
+    const unsubscribes = [
+      chat.onStatus((status) => sinks.current?.onStatus(status)),
+      chat.onUsage((usage) => sinks.current?.onUsage?.(usage)),
+      chat.onConversation((conversation) => sinks.current?.onConversation?.(conversation)),
+      chat.onTurnId((turnId) => sinks.current?.onTurnId?.(turnId)),
+    ];
+    return () => {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    };
   }, []);
 
   const send = useCallback<ChatSend>(
     async (question, history, onStatus, lifecycle, view) => {
-      const turn = ++currentTurn.current;
-      statusRef.current = onStatus;
-      // TD-072: main polls the turn, so the usage arrives as a message
-      // rather than as a return value. The store supplies the sink.
-      usageRef.current = lifecycle?.onUsage ?? null;
-      // TD-073: main mints the conversation, the store persists it. Same
-      // seam as the usage, for the same reason — the poll is in main and
-      // only the renderer outlives a reload.
-      conversationRef.current = lifecycle?.onConversation ?? null;
-      // TD-114: the upload card mints by turn, and only main hears the id.
-      turnIdRef.current = lifecycle?.onTurnId ?? null;
+      const turnSinks: TurnSinks = { ...lifecycle, onStatus };
+      sinks.current = turnSinks;
       try {
         // TD-070: the store read the view once, when the question was asked.
         // It travels with the question rather than being re-derived in main,
@@ -100,12 +78,7 @@ export function useChatBridge(): ChatBridge {
           conversation: lifecycle?.conversation ?? undefined,
         });
       } finally {
-        if (currentTurn.current === turn) {
-          statusRef.current = null;
-          usageRef.current = null;
-          conversationRef.current = null;
-          turnIdRef.current = null;
-        }
+        if (sinks.current === turnSinks) sinks.current = null;
       }
     },
     []

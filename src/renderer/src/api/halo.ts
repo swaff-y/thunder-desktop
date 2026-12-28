@@ -98,91 +98,19 @@ export function fetchTags(params: PaginationParams) {
     .then((r) => r.data);
 }
 
-// Category record fetchers
-export function fetchActorRecords(
-  actorId: string,
-  params: PaginationParams
-) {
+// Record list fetchers. Without `params` the path goes bare: `v1/record/random` takes no query.
+function getRecordPage(path: string, params?: PaginationParams): Promise<PaginatedResponse<ContentRecord>> {
   return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/actor/${actorId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
+    .get<PaginatedResponse<HaloRecord>>(params ? buildListUrl(path, params) : path)
     .then((r) => parseRecordPage(r.data));
 }
 
-export function fetchSeriesRecords(
-  seriesId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/series/${seriesId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
-    .then((r) => parseRecordPage(r.data));
-}
-
-export function fetchMovieRecords(
-  movieId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/movie/${movieId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
-    .then((r) => parseRecordPage(r.data));
-}
-
-export function fetchWebsceneRecords(
-  websceneId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/webscene/${encodeURIComponent(websceneId)}/records`, {
-        ...params,
-        limit: params.limit ?? 50,
-      })
-    )
-    .then((r) => parseRecordPage(r.data));
-}
-
-export function fetchFranchiseRecords(
-  franchiseId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/franchise/${franchiseId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
-    .then((r) => parseRecordPage(r.data));
-}
-
-export function fetchTagRecords(
-  tagId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/tag/${tagId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
-    .then((r) => parseRecordPage(r.data));
-}
-
-export function fetchUserRecords(
-  userId: string,
-  params: PaginationParams
-) {
-  return client
-    .get<PaginatedResponse<HaloRecord>>(
-      buildListUrl(`v1/user/${userId}/records`, { ...params, limit: params.limit ?? 50 })
-    )
-    .then((r) => parseRecordPage(r.data));
+export function fetchUserRecords(userId: string, params: PaginationParams) {
+  return fetchCategoryRecords("user", userId, params);
 }
 
 export function fetchRandomRecords() {
-  return client
-    .get<PaginatedResponse<HaloRecord>>("v1/record/random")
-    .then((r) => parseRecordPage(r.data));
+  return getRecordPage("v1/record/random");
 }
 
 // Single record
@@ -250,18 +178,6 @@ const categoryFetchers: Record<
   tag: fetchTags,
 };
 
-const recordFetchers: Record<
-  string,
-  (id: string, params: PaginationParams) => Promise<PaginatedResponse<ContentRecord>>
-> = {
-  actor: fetchActorRecords,
-  series: fetchSeriesRecords,
-  movie: fetchMovieRecords,
-  webscene: fetchWebsceneRecords,
-  franchise: fetchFranchiseRecords,
-  tag: fetchTagRecords,
-};
-
 export function fetchCategoryItems(
   apiPath: string,
   params: PaginationParams
@@ -274,7 +190,7 @@ export function fetchCategoryRecords(
   id: string,
   params: PaginationParams
 ) {
-  return recordFetchers[apiPath](id, params);
+  return getRecordPage(`v1/${apiPath}/${encodeURIComponent(id)}/records`, params);
 }
 
 /** Halo's whole permitted set (HALO-268): never paged, never filtered. */

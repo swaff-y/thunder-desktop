@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildListUrl, fetchFranchiseRecords, fetchFranchises } from "../halo";
+import { buildListUrl, fetchCategoryRecords, fetchFranchises } from "../halo";
 
 const get = vi.fn();
 
@@ -69,12 +69,12 @@ describe("the franchise fetchers", () => {
   });
 
   it("lists a franchise's records off v1/franchise/{id}/records", async () => {
-    await fetchFranchiseRecords("f-1", {});
+    await fetchCategoryRecords("franchise", "f-1", {});
     expect(get).toHaveBeenCalledWith("v1/franchise/f-1/records?limit=50");
   });
 
   it("carries the cursor and a trimmed filter into the records path, without gender", async () => {
-    await fetchFranchiseRecords("f-1", {
+    await fetchCategoryRecords("franchise", "f-1", {
       lastEvaluatedKey: "abc",
       filter: " tide ",
       gender: null,

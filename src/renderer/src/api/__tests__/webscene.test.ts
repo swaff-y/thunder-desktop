@@ -9,7 +9,7 @@ vi.mock("../client", () => ({
   getAuthHeaders: () => ({}),
 }));
 
-const { fetchWebsceneRecords, fetchWebscenes } = await import("../halo");
+const { fetchCategoryRecords, fetchWebscenes } = await import("../halo");
 
 const WEBSCENE = { id: "0cea8e0be146e65d8dab", name: "A Webscene" };
 
@@ -22,7 +22,7 @@ describe("webscene ports", () => {
     get.mockResolvedValue({ data: { data: [], meta: {} } });
 
     await fetchWebscenes({});
-    await fetchWebsceneRecords(WEBSCENE.id, {});
+    await fetchCategoryRecords("webscene", WEBSCENE.id, {});
 
     expect(get).toHaveBeenCalledWith("v1/webscene?limit=50");
     expect(get).toHaveBeenCalledWith(`v1/webscene/${WEBSCENE.id}/records?limit=50`);

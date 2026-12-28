@@ -30,8 +30,6 @@ function stringArg(args: ToolArgs, name: string): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-// halo-mcp's `entity_type` is singular — `actor`, never `actors` and never a
-// route segment — which is what `["entity", …]` already holds.
 function subjectKey(entityType: string, id: string): QueryKey {
   return entityType === "record" ? ["record", id] : ["entity", entityType, id];
 }
@@ -43,6 +41,8 @@ function idOf(entityType: string): SubjectResolver {
   };
 }
 
+// halo-mcp's `entity_type` is singular — `actor`, never `actors` and never a
+// route segment — which is what `["entity", …]` already holds.
 function typedId(args: ToolArgs): QueryKey[] {
   const entityType = stringArg(args, "entity_type");
   const id = stringArg(args, "id");
@@ -84,7 +84,8 @@ export const WRITE_TOOLS: ReadonlyMap<string, SubjectResolver> = new Map([
 
 /** The keys a settled turn should invalidate. A read turn invalidates nothing. */
 export function invalidationsFor(action: ChatAction | undefined): QueryKey[] {
-  const resolveSubjects = action?.tool ? WRITE_TOOLS.get(action.tool) : undefined;
-  if (!action || !resolveSubjects) return [];
+  if (!action?.tool) return [];
+  const resolveSubjects = WRITE_TOOLS.get(action.tool);
+  if (!resolveSubjects) return [];
   return [...resolveSubjects(action.args ?? {}), ...COLLECTION_KEYS];
 }

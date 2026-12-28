@@ -88,7 +88,7 @@ describe("invalidationsFor", () => {
     ).toEqual([["record", "rec-1"], ["record", "rec-2"], ...COLLECTIONS]);
   });
 
-  it("skips bulk record ids that are not strings", () => {
+  it("skips bulk record ids that are not non-empty strings", () => {
     expect(
       invalidationsFor(action("bulk_update_records", { record_ids: ["rec-1", 7, ""] }))
     ).toEqual([["record", "rec-1"], ...COLLECTIONS]);

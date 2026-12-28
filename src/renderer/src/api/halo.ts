@@ -105,12 +105,8 @@ function getRecordPage(path: string, params?: PaginationParams): Promise<Paginat
     .then((r) => parseRecordPage(r.data));
 }
 
-function recordsPath(entityType: string, id: string): string {
-  return `v1/${entityType}/${encodeURIComponent(id)}/records`;
-}
-
 export function fetchUserRecords(userId: string, params: PaginationParams) {
-  return getRecordPage(recordsPath("user", userId), params);
+  return fetchCategoryRecords("user", userId, params);
 }
 
 export function fetchRandomRecords() {
@@ -194,7 +190,7 @@ export function fetchCategoryRecords(
   id: string,
   params: PaginationParams
 ) {
-  return getRecordPage(recordsPath(apiPath, id), params);
+  return getRecordPage(`v1/${apiPath}/${encodeURIComponent(id)}/records`, params);
 }
 
 /** Halo's whole permitted set (HALO-268): never paged, never filtered. */

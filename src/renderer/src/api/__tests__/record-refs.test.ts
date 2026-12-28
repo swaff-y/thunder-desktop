@@ -123,7 +123,7 @@ describe("record list requests", () => {
     expect(page.data[0].tags).toEqual([]);
   });
 
-  it("parses every list's null refs as empty lists", async () => {
+  it("parses null refs on a record list page", async () => {
     const page = await fetchUserRecords("u-1", {});
     expect(page.data[0].actors).toEqual([]);
   });

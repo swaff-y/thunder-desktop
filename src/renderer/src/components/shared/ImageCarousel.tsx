@@ -1,4 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, type ReactNode } from "react";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import {
+  INITIAL_TRACK,
+  shownIndex,
+  swipeStep,
+  trackReducer,
+  wrapIndex,
+  type Direction,
+} from "./carouselTrack";
 
 /**
  * A slide is not always a picture: TD-058 draws a record's unprocessed
@@ -19,6 +28,7 @@ interface ImageCarouselProps {
   /**
    * Default `true` so the pages that had no say in this keep the 3s
    * rotation they were written against; a chat transcript opts out.
+   * `prefers-reduced-motion` turns it off regardless.
    */
   autoAdvance?: boolean;
   showControls?: boolean;
@@ -32,6 +42,9 @@ interface ImageCarouselProps {
   onIndexChange?: (index: number) => void;
 }
 
+const SLIDE_MS = 1000;
+const AUTOPLAY_MS = 3000;
+
 function toCssLength(height: number | string): string {
   return typeof height === "number" ? `${height}px` : height;
 }
@@ -41,106 +54,176 @@ function slideKey(image: CarouselImage, index: number): string {
   return image.imageKey ?? image.url ?? `slide-${index}`;
 }
 
-function Slide({ image, isActive }: { image: CarouselImage; isActive: boolean }) {
-  const className = `carousel-image ${isActive ? "active" : ""}`;
-
+function SlideContent({ image }: { image: CarouselImage }): React.JSX.Element {
   if (!image.url) {
-    return (
-      <span className={`${className} carousel-slot`}>
-        {image.label ?? "No image"}
-      </span>
-    );
+    return <span className="carousel-image carousel-slot">{image.label ?? "No image"}</span>;
   }
-  return <img src={image.url} alt="" className={className} />;
+  return <img src={image.url} alt="" className="carousel-image" draggable={false} />;
 }
 
-export default function ImageCarousel({
+function Slide({
+  label,
+  isCurrent,
+  children,
+}: {
+  label: string;
+  isCurrent: boolean;
+  children: ReactNode;
+}): React.JSX.Element {
+  return (
+    <div
+      className="carousel-slide"
+      role="group"
+      aria-roledescription="slide"
+      aria-label={label}
+      aria-hidden={isCurrent ? undefined : true}
+    >
+      {children}
+    </div>
+  );
+}
+
+interface TrackProps {
+  images: CarouselImage[];
+  autoAdvance: boolean;
+  showControls: boolean;
+  index: number | undefined;
+  onIndexChange: ((index: number) => void) | undefined;
+}
+
+/**
+ * The looping track for two or more images. Uncontrolled, the reducer's
+ * position is the index; controlled (TD-069), the `index` prop is, and the
+ * track follows it during render.
+ */
+function LoopingTrack({
   images,
-  height = 240,
-  autoAdvance = true,
-  showControls = false,
+  autoAdvance,
+  showControls,
   index,
   onIndexChange,
-}: ImageCarouselProps) {
-  const [ownIndex, setOwnIndex] = useState(0);
+}: TrackProps): React.JSX.Element {
+  const count = images.length;
+  const [{ pos, animate, dragPx }, dispatch] = useReducer(trackReducer, index, (start) =>
+    start === undefined ? INITIAL_TRACK : { ...INITIAL_TRACK, pos: Math.min(start, count - 1) + 1 }
+  );
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const dragStart = useRef<{ x: number; width: number } | null>(null);
   const isControlled = index !== undefined;
-  const currentIndex = isControlled ? index : ownIndex;
+  const shown = shownIndex(pos, count);
+  // `index` can outlive a shorter `images` — clamp during render.
+  const activeIndex = isControlled ? Math.min(index, count - 1) : shown;
+  const dragging = dragPx !== null;
 
-  // One setter for both modes, so nothing below has to know which it is.
-  const goTo = useCallback(
-    (next: number) => {
-      if (!isControlled) setOwnIndex(next);
-      onIndexChange?.(next);
-    },
-    [isControlled, onIndexChange]
-  );
+  if (activeIndex !== shown) {
+    dispatch({ type: "show", index: activeIndex, count });
+  }
 
-  // Uncontrolled keeps the functional updater it always had, so `advance`
-  // is stable and the auto-advance interval is created once rather than
-  // torn down and rebuilt on every tick.
-  const advance = useCallback(
-    (step: number) => {
-      const wrap = (from: number): number => (from + step + images.length) % images.length;
-      if (index !== undefined) {
-        onIndexChange?.(wrap(index));
-        return;
-      }
-      setOwnIndex(wrap);
-    },
-    [index, onIndexChange, images.length]
-  );
+  function step(delta: Direction): void {
+    if (isControlled) {
+      dispatch({ type: "aim", direction: delta });
+    } else {
+      dispatch({ type: "move", delta, count });
+    }
+    onIndexChange?.(wrapIndex(activeIndex + delta, count));
+  }
 
+  function goTo(next: number): void {
+    if (!isControlled) dispatch({ type: "show", index: next, count });
+    onIndexChange?.(next);
+  }
+
+  const shouldAutoplay = autoAdvance && !reducedMotion && !dragging;
+  const autoplayStep = useEffectEvent(() => step(1));
+  // Restarted on every `pos`, so any move — a click, a swipe — buys the
+  // new slide a full 3s.
   useEffect(() => {
-    if (!autoAdvance || images.length <= 1) return;
-    const timer = setInterval(() => advance(1), 3000);
-    return () => clearInterval(timer);
-  }, [autoAdvance, advance, images.length]);
+    if (!shouldAutoplay) return;
+    const timer = setTimeout(autoplayStep, AUTOPLAY_MS);
+    return () => clearTimeout(timer);
+  }, [pos, shouldAutoplay]);
 
-  if (!images.length) {
-    return (
-      <div className="carousel-placeholder" style={{ height: toCssLength(height) }}>
-        <span>No Image</span>
-      </div>
-    );
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>): void {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStart.current = { x: e.clientX, width: e.currentTarget.getBoundingClientRect().width };
+    dispatch({ type: "grab", count });
   }
 
-  // `currentIndex` can outlive a shorter `images` — clamp during render
-  // rather than resetting it from an effect one frame later.
-  const activeIndex = Math.min(currentIndex, images.length - 1);
-
-  function handlePrevious() {
-    advance(-1);
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>): void {
+    if (!dragStart.current) return;
+    dispatch({ type: "drag", px: e.clientX - dragStart.current.x });
   }
 
-  function handleNext() {
-    advance(1);
+  function handlePointerUp(e: React.PointerEvent<HTMLDivElement>): void {
+    const start = dragStart.current;
+    if (!start) return;
+    dragStart.current = null;
+    const delta = swipeStep(e.clientX - start.x, start.width);
+    if (delta === 0) {
+      dispatch({ type: "move", delta: 0, count });
+    } else {
+      step(delta);
+    }
   }
+
+  function handlePointerCancel(): void {
+    if (!dragStart.current) return;
+    dragStart.current = null;
+    dispatch({ type: "move", delta: 0, count });
+  }
+
+  function handleTransitionEnd(e: React.TransitionEvent<HTMLDivElement>): void {
+    if (e.target !== e.currentTarget) return;
+    if (pos === 0 || pos === count + 1) dispatch({ type: "settle", count });
+  }
+
+  function handlePrevious(): void {
+    step(-1);
+  }
+
+  function handleNext(): void {
+    step(1);
+  }
+
+  const slides = [
+    { key: "clone-last", image: images[count - 1], real: count - 1 },
+    ...images.map((image, i) => ({ key: slideKey(image, i), image, real: i })),
+    { key: "clone-first", image: images[0], real: 0 },
+  ];
 
   return (
-    <div className="image-carousel" style={{ height: toCssLength(height) }}>
-      {images.map((img, i) => (
-        <Slide
-          key={slideKey(img, i)}
-          image={img}
-          isActive={i === activeIndex}
-        />
-      ))}
+    <>
+      <div
+        className="carousel-viewport"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+      >
+        <div
+          className="carousel-track"
+          style={{
+            transform: `translateX(calc(${-pos * 100}% + ${dragPx ?? 0}px))`,
+            transition: animate ? `transform ${SLIDE_MS}ms ease` : "none",
+          }}
+          onTransitionEnd={handleTransitionEnd}
+        >
+          {slides.map(({ key, image, real }, i) => (
+            <Slide key={key} label={`${real + 1} of ${count}`} isCurrent={i === pos}>
+              <SlideContent image={image} />
+            </Slide>
+          ))}
+        </div>
+      </div>
 
-      {showControls && images.length > 1 && (
+      {showControls && (
         <>
-          <button
-            type="button"
-            className="carousel-arrow carousel-arrow--prev"
-            onClick={handlePrevious}
-          >
+          <button type="button" className="carousel-arrow carousel-arrow--prev" onClick={handlePrevious}>
             <span aria-hidden="true">‹</span>
             <span className="visually-hidden">Previous image</span>
           </button>
-          <button
-            type="button"
-            className="carousel-arrow carousel-arrow--next"
-            onClick={handleNext}
-          >
+          <button type="button" className="carousel-arrow carousel-arrow--next" onClick={handleNext}>
             <span aria-hidden="true">›</span>
             <span className="visually-hidden">Next image</span>
           </button>
@@ -154,7 +237,7 @@ export default function ImageCarousel({
                 onClick={() => goTo(i)}
               >
                 <span className="visually-hidden">
-                  Image {i + 1} of {images.length}
+                  Image {i + 1} of {count}
                   {img.label === undefined ? "" : `: ${img.label}`}
                 </span>
               </button>
@@ -162,82 +245,138 @@ export default function ImageCarousel({
           </div>
         </>
       )}
+    </>
+  );
+}
 
-      <style>{`
-        .image-carousel {
-          position: relative;
-          overflow: hidden;
-          border-radius: var(--radius-md);
-          background: var(--color-bg-alt);
-        }
-        .carousel-image {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          opacity: 0;
-          transition: opacity 1s ease;
-        }
-        .carousel-image.active {
-          opacity: 1;
-        }
-        .carousel-slot {
-          align-items: center;
-          color: var(--color-text-faint);
-          display: flex;
-          font-size: var(--text-body-sm);
-          justify-content: center;
-        }
-        .carousel-placeholder {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: var(--color-bg-alt);
-          border-radius: var(--radius-md);
-          color: var(--color-text-faint);
-          font-size: var(--text-body-sm);
-        }
-        .carousel-arrow {
-          align-items: center;
-          background: rgba(0, 0, 0, 0.45);
-          border: none;
-          border-radius: var(--radius-full);
-          color: #fff;
-          cursor: pointer;
-          display: flex;
-          font-size: var(--text-body);
-          height: 32px;
-          justify-content: center;
-          position: absolute;
-          top: 50%;
-          transform: translateY(-50%);
-          width: 32px;
-        }
-        .carousel-arrow--prev { left: var(--space-sm); }
-        .carousel-arrow--next { right: var(--space-sm); }
-        .carousel-dots {
-          bottom: var(--space-sm);
-          display: flex;
-          gap: var(--space-xs);
-          justify-content: center;
-          left: 0;
-          position: absolute;
-          right: 0;
-        }
-        .carousel-dot {
-          background: rgba(255, 255, 255, 0.45);
-          border: none;
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          height: 8px;
-          padding: 0;
-          width: 8px;
-        }
-        .carousel-dot.active {
-          background: #fff;
-        }
-      `}</style>
+export default function ImageCarousel({
+  images,
+  height = 240,
+  autoAdvance = true,
+  showControls = false,
+  index,
+  onIndexChange,
+}: ImageCarouselProps): React.JSX.Element {
+  const cssHeight = toCssLength(height);
+
+  if (!images.length) {
+    return (
+      <div className="carousel-placeholder" style={{ height: cssHeight }}>
+        <span>No Image</span>
+        <style>{CAROUSEL_CSS}</style>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="image-carousel"
+      style={{ height: cssHeight }}
+      role="region"
+      aria-roledescription="carousel"
+    >
+      {images.length === 1 ? (
+        <div className="carousel-track">
+          <Slide label="1 of 1" isCurrent>
+            <SlideContent image={images[0]} />
+          </Slide>
+        </div>
+      ) : (
+        // A new length rebuilds the padded track rather than leaving `pos`
+        // pointing past it.
+        <LoopingTrack
+          key={images.length}
+          images={images}
+          autoAdvance={autoAdvance}
+          showControls={showControls}
+          index={index}
+          onIndexChange={onIndexChange}
+        />
+      )}
+      <style>{CAROUSEL_CSS}</style>
     </div>
   );
 }
+
+const CAROUSEL_CSS = `
+  .image-carousel {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-alt);
+  }
+  .carousel-viewport {
+    height: 100%;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .carousel-track {
+    display: flex;
+    height: 100%;
+  }
+  .carousel-slide {
+    flex: 0 0 100%;
+    height: 100%;
+  }
+  .carousel-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .carousel-slot {
+    align-items: center;
+    color: var(--color-text-faint);
+    display: flex;
+    font-size: var(--text-body-sm);
+    justify-content: center;
+  }
+  .carousel-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-bg-alt);
+    border-radius: var(--radius-md);
+    color: var(--color-text-faint);
+    font-size: var(--text-body-sm);
+  }
+  .carousel-arrow {
+    align-items: center;
+    background: var(--color-scrim);
+    border: none;
+    border-radius: var(--radius-full);
+    color: var(--color-on-media);
+    cursor: pointer;
+    display: flex;
+    font-size: var(--text-body);
+    height: 32px;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+  }
+  .carousel-arrow--prev { left: var(--space-sm); }
+  .carousel-arrow--next { right: var(--space-sm); }
+  .carousel-dots {
+    bottom: var(--space-sm);
+    display: flex;
+    gap: var(--space-xs);
+    justify-content: center;
+    left: 0;
+    position: absolute;
+    right: 0;
+  }
+  .carousel-dot {
+    background: color-mix(in srgb, var(--color-on-media) 45%, transparent);
+    border: none;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    height: 8px;
+    padding: 0;
+    width: 8px;
+  }
+  .carousel-dot.active {
+    background: var(--color-on-media);
+  }
+`;

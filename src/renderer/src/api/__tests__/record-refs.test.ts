@@ -9,7 +9,9 @@ vi.mock("../client", () => ({
   getAuthHeaders: () => ({}),
 }));
 
-const { fetchCategoryRecords, fetchRecord } = await import("../halo");
+const { fetchCategoryRecords, fetchRandomRecords, fetchRecord, fetchUserRecords } = await import(
+  "../halo"
+);
 
 const LEGACY_RECORD = {
   id: "r-1",
@@ -86,5 +88,43 @@ describe("records with avatar refs", () => {
     expect(record.franchise).toEqual(CARD_RECORD.franchise);
     expect(record.actors).toEqual(CARD_RECORD.actors);
     expect(record.tags).toEqual(CARD_RECORD.tags);
+  });
+});
+
+/** TD-139: every record list goes through one helper, so one set of cases covers them all. */
+describe("record list requests", () => {
+  beforeEach(() => {
+    get.mockResolvedValue({ data: { data: [LEGACY_RECORD], meta: {} } });
+  });
+
+  it.each(["actor", "series", "movie", "webscene", "franchise", "tag"])(
+    "lists a %s's records off v1/{path}/{id}/records",
+    async (apiPath) => {
+      await fetchCategoryRecords(apiPath, "id-1", {});
+      expect(get).toHaveBeenCalledWith(`v1/${apiPath}/id-1/records?limit=50`);
+    }
+  );
+
+  it("encodes the id in every record path", async () => {
+    await fetchCategoryRecords("tag", "a/b c", {});
+    await fetchUserRecords("u/1", {});
+    expect(get).toHaveBeenNthCalledWith(1, "v1/tag/a%2Fb%20c/records?limit=50");
+    expect(get).toHaveBeenNthCalledWith(2, "v1/user/u%2F1/records?limit=50");
+  });
+
+  it("carries the caller's limit, cursor and filter", async () => {
+    await fetchUserRecords("u-1", { limit: 100, lastEvaluatedKey: "abc", filter: " tide " });
+    expect(get).toHaveBeenCalledWith("v1/user/u-1/records?limit=100&start_key=abc&filter=tide");
+  });
+
+  it("fetches random records off the bare path and parses them", async () => {
+    const page = await fetchRandomRecords();
+    expect(get).toHaveBeenCalledWith("v1/record/random");
+    expect(page.data[0].tags).toEqual([]);
+  });
+
+  it("parses every list's null refs as empty lists", async () => {
+    const page = await fetchUserRecords("u-1", {});
+    expect(page.data[0].actors).toEqual([]);
   });
 });

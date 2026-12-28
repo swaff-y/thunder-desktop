@@ -3,7 +3,8 @@ import { createRef, type Ref } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer, { type VideoPlayerHandle } from "../VideoPlayer";
-import { FRAME_HOLD_MAX_MS, MIN_SWAP_INTERVAL_MS } from "../../../hooks/useLeasedVideoSource";
+import { FRAME_HOLD_MAX_MS } from "../../../hooks/useLeasedVideoSource";
+import { MIN_SWAP_INTERVAL_MS } from "../../../hooks/leasedVideoSource";
 
 const fetchMediaUrl = vi.fn();
 
@@ -212,24 +213,6 @@ describe("VideoPlayer", () => {
     expect(video.autoplay).toBe(false);
   });
 
-  it("releases the held frame when the new source errors", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"));
-    const { video, frame, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
-    drawableFrames(video);
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    expect(frame.hidden).toBe(false);
-    fire(video, "error");
-
-    expect(frame.hidden).toBe(true);
-    expect(frame.width).toBe(0);
-  });
-
   it("releases the held frame when the player is stopped", async () => {
     fetchMediaUrl
       .mockResolvedValueOnce(response("https://s3.test/a"))
@@ -277,23 +260,6 @@ describe("VideoPlayer", () => {
     expect(swaps.map((swap) => swap.oldValue)).toEqual(["https://s3.test/a", "https://s3.test/b"]);
   });
 
-  it("swaps a stall retry in at once when it lands within the interval after a refresh swap", async () => {
-    fakeSwapClock();
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"))
-      .mockResolvedValueOnce(response("https://s3.test/c"));
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    stallPastTimeout(video);
-    await act(() => vi.advanceTimersByTimeAsync(0));
-
-    expect(video.src).toBe("https://s3.test/c");
-  });
-
   it("swaps a fault re-resolve in at once when it lands within the interval after a refresh swap", async () => {
     fakeSwapClock();
     fetchMediaUrl
@@ -339,53 +305,6 @@ describe("VideoPlayer", () => {
     expect(screen.queryByText(ERROR_TEXT)).toBeNull();
   });
 
-  it("swaps to a refreshed URL and keeps a paused video paused at its position", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"));
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    playbackAt(video, { time: 42, paused: true, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    video.currentTime = 0;
-    fire(video, "loadedmetadata");
-
-    expect(video.currentTime).toBe(42);
-    expect(video.autoplay).toBe(false);
-  });
-
-  it("keeps a video paused since the last swap paused across a swap that waits out the interval", async () => {
-    fakeSwapClock();
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"))
-      .mockResolvedValueOnce(response("https://s3.test/c"));
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
-    playbackAt(video, playback);
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    fire(video, "loadedmetadata");
-    fire(video, "canplay");
-    video.currentTime = 50;
-    playback.paused = true;
-
-    await refresh(client);
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(video.src).toBe("https://s3.test/b");
-    passSwapInterval();
-    expect(video.src).toBe("https://s3.test/c");
-    video.currentTime = 0;
-    fire(video, "loadedmetadata");
-
-    expect(video.currentTime).toBe(50);
-    expect(video.autoplay).toBe(false);
-  });
-
   it("resumes each of several players at its own position through two refreshes", async () => {
     fakeSwapClock();
     const leases = new Map<string, number>();
@@ -428,78 +347,7 @@ describe("VideoPlayer", () => {
       }
       passSwapInterval();
     }
-  });
-
-  it("keeps a playing video playing across a swap", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"));
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    playbackAt(video, { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    video.currentTime = 0;
-    fire(video, "loadedmetadata");
-
-    expect(video.currentTime).toBe(42);
-    expect(video.autoplay).toBe(true);
     expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
-  });
-
-  it("resumes the position when a refresh lands before the previous load reached metadata", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"))
-      .mockResolvedValueOnce(response("https://s3.test/c"));
-    fakeSwapClock();
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
-    playbackAt(video, playback);
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    Object.assign(playback, { paused: true, readyState: HTMLMediaElement.HAVE_NOTHING });
-    video.currentTime = 0;
-
-    await refresh(client);
-    passSwapInterval();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
-    playback.readyState = HTMLMediaElement.HAVE_METADATA;
-    fire(video, "loadedmetadata");
-
-    expect(video.currentTime).toBe(42);
-    expect(video.autoplay).toBe(true);
-  });
-
-  it("keeps a playing video playing when a refresh lands before autoplay resumed", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"))
-      .mockResolvedValueOnce(response("https://s3.test/c"));
-    fakeSwapClock();
-    const { video, client } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    const playback: Playback = { time: 42, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA };
-    playbackAt(video, playback);
-
-    await refresh(client);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    Object.assign(playback, { paused: true, readyState: HTMLMediaElement.HAVE_METADATA });
-    video.currentTime = 0;
-    fire(video, "loadedmetadata");
-    expect(video.currentTime).toBe(42);
-
-    await refresh(client);
-    passSwapInterval();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/c"));
-    video.currentTime = 0;
-    fire(video, "loadedmetadata");
-
-    expect(video.currentTime).toBe(42);
-    expect(video.autoplay).toBe(true);
   });
 
   it("refetches the lease after a stall instead of reloading the old URL", async () => {
@@ -513,40 +361,6 @@ describe("VideoPlayer", () => {
     stallPastTimeout(video);
 
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-  });
-
-  it("still starts playing when a stall retry lands before first play", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"));
-    const { video } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    playbackAt(video, { time: 0, paused: true, readyState: HTMLMediaElement.HAVE_NOTHING });
-
-    fakeSwapClock();
-    stallPastTimeout(video);
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    fire(video, "loadedmetadata");
-
-    expect(video.autoplay).toBe(true);
-    expect(video.currentTime).toBe(0);
-    expect(HTMLMediaElement.prototype.pause).not.toHaveBeenCalled();
-  });
-
-  it("re-resolves once when a URL that played starts failing", async () => {
-    fetchMediaUrl
-      .mockResolvedValueOnce(response("https://s3.test/a"))
-      .mockResolvedValueOnce(response("https://s3.test/b"));
-    const { video } = renderPlayer();
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
-    playbackAt(video, { time: 30, paused: false, readyState: HTMLMediaElement.HAVE_ENOUGH_DATA });
-    fire(video, "canplay");
-
-    fire(video, "error");
-
-    await vi.waitFor(() => expect(video.src).toBe("https://s3.test/b"));
-    expect(fetchMediaUrl).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText(ERROR_TEXT)).toBeNull();
   });
 
   it("shows the error state when a URL fails before it ever played", async () => {

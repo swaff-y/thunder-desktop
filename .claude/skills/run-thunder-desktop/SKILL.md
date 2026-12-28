@@ -119,9 +119,12 @@ built app. `npm run dev:prod` points at the prod backend instead of dev.
 - **The AI chat is hidden unless `chatEnabled` is true** in the dev profile's
   `thunder-desktop-settings.json`. There is no `#chat-question` to type into
   otherwise, and `ask` will tell you so.
-- **React owns every text input.** Setting `el.value` is discarded on the next
+- **React owns every text field.** Setting `el.value` is discarded on the next
   render; the native value setter plus a bubbling `input` event is what
-  registers. `ask` does this — copy it for any other field.
+  registers. Take the setter from the element's own prototype
+  (`Object.getPrototypeOf(el)`): the `HTMLInputElement` setter throws
+  `Illegal invocation` on a `<textarea>` such as `#chat-question`. `ask` does
+  this — copy it for any other field.
 - **Answers are markdown, and are rendered** (TD-067). `**4 movies**` comes out
   bold, and a pipe table comes out as a `<table>` — assert on
   `.chat-md strong` / `.chat-md table`, not on the raw text. Literal `**` or

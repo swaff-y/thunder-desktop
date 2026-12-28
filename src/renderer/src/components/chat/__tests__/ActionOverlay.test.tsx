@@ -109,12 +109,15 @@ describe("ActionOverlay: a list", () => {
     expect(screen.getByText("3 results")).toBeInTheDocument();
   });
 
-  it("heads itself with the same kind, title and tool as the card", () => {
+  // TD-130: the overlay is the inline card with room, so it wears the same
+  // Thunder frame: the card's title as a heading, the card's caption under
+  // it, and no "Action · list" band of its own.
+  it("draws in Thunder's frame with the card's title and caption", () => {
     renderOverlay(recordsAction());
 
-    expect(screen.getByText("Action · list")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Records starting with 'nig'" })).toBeInTheDocument();
-    expect(screen.getByText("search_records")).toBeInTheDocument();
+    const frame = screen.getByRole("region", { name: "Records starting with 'nig'" });
+    expect(within(frame).getByText("search_records · Views")).toBeInTheDocument();
+    expect(screen.queryByText("Action · list")).not.toBeInTheDocument();
   });
 
   it("says so rather than drawing an empty table when the page is empty", () => {
@@ -156,6 +159,13 @@ describe("ActionOverlay: a record", () => {
     expect(rail.getAllByRole("button")[2]).toHaveAttribute("aria-current", "true");
   });
 
+  it("draws in Thunder's frame with the record card's title and caption", () => {
+    renderOverlay(recordAction());
+
+    const frame = screen.getByRole("region", { name: "Nightjar Sessions" });
+    expect(within(frame).getByText("get_record · Record")).toBeInTheDocument();
+  });
+
   it("draws the record's name, id, actions and cast as the card does", () => {
     renderOverlay(recordAction());
 
@@ -173,7 +183,7 @@ describe("ActionOverlay: a record", () => {
     await user.click(screen.getByRole("button", { name: "Back to list" }));
 
     expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getByText("Action · list")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Records starting with 'nig'" })).toBeInTheDocument();
   });
 
   // The click unmounts the button that was clicked, so focus has to be put

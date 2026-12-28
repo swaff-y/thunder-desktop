@@ -248,6 +248,32 @@ describe('chat usage (TD-072)', () => {
     expect(usagePushes()).toEqual([])
   })
 
+  // TD-115: status shares `pushWhileLive` with usage, but the spinner is
+  // the guarantee users see, so it gets its own case.
+  it('drives no spinner for a turn that was superseded', async () => {
+    let settleFirstTurn: (() => void) | undefined
+    let reportFirstTurn: (() => void) | undefined
+    ask.mockImplementationOnce(async (options) => {
+      reportFirstTurn = () => options.onStatus?.({ state: 'thinking' })
+      await new Promise<void>((resolve) => {
+        settleFirstTurn = resolve
+      })
+      return OK
+    })
+
+    const first = invokeAsk({ question: 'first' })
+    await invokeAsk({ question: 'second' })
+    reportFirstTurn?.()
+    settleFirstTurn?.()
+    await first
+
+    expect(
+      vi
+        .mocked(sendToFocused)
+        .mock.calls.filter(([channel]) => channel === THUNDER_IPC_CHANNELS.chatStatus)
+    ).toEqual([])
+  })
+
   it('names the model that would run the next turn', async () => {
     expect(await invokeCapabilities()).toEqual(CAPABILITIES)
   })

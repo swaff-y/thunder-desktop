@@ -1,4 +1,5 @@
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import ImageCarousel, { type CarouselImage } from "../shared/ImageCarousel";
@@ -52,12 +53,12 @@ export default function ActionCardRecord({
         onBackToList === undefined && onExpand === undefined ? undefined : (
           <>
             {onBackToList !== undefined && (
-              <button type="button" className="action-button action-button--muted" onClick={onBackToList}>
+              <button type="button" className={PILL_BUTTON} onClick={onBackToList}>
                 Back to list
               </button>
             )}
             {onExpand !== undefined && (
-              <button type="button" className="action-button action-button--muted" onClick={onExpand}>
+              <button type="button" className={PILL_BUTTON} onClick={onExpand}>
                 Expand
               </button>
             )}
@@ -111,11 +112,11 @@ export default function ActionCardRecord({
       <ChipSection heading="Tags" chips={card.tags} />
 
       <footer className="card-single-foot">
-        <button type="button" className="action-button action-button--muted" onClick={copy}>
+        <button type="button" className={PILL_BUTTON} onClick={copy}>
           Copy ID
         </button>
         {card.route !== undefined && (
-          <Link className="action-button action-button--muted" to={card.route}>
+          <Link className={PILL_BUTTON} to={card.route}>
             Open in catalogue
           </Link>
         )}

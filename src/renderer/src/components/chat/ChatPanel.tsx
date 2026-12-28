@@ -10,6 +10,7 @@ import ActionCardQueue from "./ActionCardQueue";
 import ActionCardRecord from "./ActionCardRecord";
 import ActionCardUpload from "./ActionCardUpload";
 import ActionRowImage from "./ActionRowImage";
+import { PILL_BUTTON } from "./pill-button";
 import RecordUpdateForm from "./RecordUpdateForm";
 import { EMPTY_RECORD_UPDATE, formatRecordUpdate, type RecordUpdateFields } from "./record-update";
 import type { ListRow } from "@swaff-y/thunder-core";
@@ -395,7 +396,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
   return (
     <div className="chat-panel">
       <header className="chat-header" inert={covered}>
-        <button type="button" className="action-button action-button--muted" onClick={handleClear}>
+        <button type="button" className={PILL_BUTTON} onClick={handleClear}>
           Clear
         </button>
       </header>
@@ -457,7 +458,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
       <p className="chat-usage">{usageSummary}</p>
 
       <div className="chat-record-toggle" inert={covered}>
-        <button type="button" className="action-button action-button--muted" onClick={handleToggleForm}>
+        <button type="button" className={PILL_BUTTON} onClick={handleToggleForm}>
           {isFormOpen ? "Back to Chat" : "Record Update"}
         </button>
       </div>

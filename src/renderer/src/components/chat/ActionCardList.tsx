@@ -1,4 +1,5 @@
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import { toListCard, type ListRow } from "@swaff-y/thunder-core";
@@ -38,7 +39,7 @@ export default function ActionCardList({
       caption={`${card.tool} · ${card.metricLabel}`}
       actions={
         onExpand === undefined ? undefined : (
-          <button type="button" className="action-button action-button--muted" onClick={onExpand}>
+          <button type="button" className={PILL_BUTTON} onClick={onExpand}>
             Expand
           </button>
         )
@@ -67,7 +68,7 @@ export default function ActionCardList({
                 </span>
                 {row.cta !== undefined && (
                   <Link
-                    className="action-button action-button--muted card-list-cta"
+                    className={`${PILL_BUTTON} card-list-cta`}
                     to={row.cta.to}
                     aria-label={`${row.cta.label}: ${row.name}`}
                   >

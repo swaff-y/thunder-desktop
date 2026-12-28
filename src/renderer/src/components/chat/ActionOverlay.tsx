@@ -5,6 +5,7 @@ import { toListCard, toSingleCard } from "@swaff-y/thunder-core";
 import ImageCarousel from "../shared/ImageCarousel";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { ChipSection } from "./record-parts";
 import { useCopyId } from "../../hooks/useCopyId";
 import { useActionImages } from "./useActionImages";
@@ -72,7 +73,7 @@ function OverlayList({ card }: { card: ListCard }): React.JSX.Element {
               <td>
                 {row.cta !== undefined && (
                   <Link
-                    className="action-button action-button--muted action-overlay-cta"
+                    className={`${PILL_BUTTON} action-overlay-btn`}
                     to={row.cta.to}
                     aria-label={`${row.cta.label}: ${row.name}`}
                   >
@@ -162,11 +163,11 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
       </div>
 
       <div className="action-overlay-actions">
-        <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={copy}>
+        <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={copy}>
           Copy ID
         </button>
         {card.route !== undefined && (
-          <Link className="action-button action-button--muted action-overlay-btn" to={card.route}>
+          <Link className={`${PILL_BUTTON} action-overlay-btn`} to={card.route}>
             Open in catalogue
           </Link>
         )}
@@ -255,11 +256,11 @@ export default function ActionOverlay({
         {list && <h2 className="action-overlay-title">{head.title}</h2>}
         <code className="action-overlay-tool">{head.tool}</code>
         {canGoBack && (
-          <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={handleBackToList}>
+          <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={handleBackToList}>
             Back to list
           </button>
         )}
-        <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={onClose}>
+        <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={onClose}>
           Close
         </button>
       </header>
@@ -314,8 +315,7 @@ export default function ActionOverlay({
           color: var(--color-accent-light);
           font-size: var(--text-caption);
         }
-        .action-overlay-btn,
-        .action-overlay-cta {
+        .action-overlay-btn {
           white-space: nowrap;
         }
         .action-overlay-body {

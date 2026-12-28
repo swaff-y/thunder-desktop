@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ChatPanel, { COMPOSER_INPUT_ID } from "./ChatPanel";
+import { PILL_BUTTON } from "./pill-button";
 
 interface ChatDrawerProps {
   open: boolean;
@@ -82,10 +83,10 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
       >
         <header className="chat-drawer-header">
           <h2 className="chat-drawer-title">Catalogue chat</h2>
-          <button type="button" className="action-button action-button--muted" onClick={handleToggleWidth}>
+          <button type="button" className={PILL_BUTTON} onClick={handleToggleWidth}>
             {isWide ? "Narrow" : "Widen"}
           </button>
-          <button type="button" className="action-button action-button--muted" onClick={onClose}>
+          <button type="button" className={PILL_BUTTON} onClick={onClose}>
             Close
           </button>
         </header>

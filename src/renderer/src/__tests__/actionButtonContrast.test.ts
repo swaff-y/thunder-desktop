@@ -7,6 +7,8 @@ import { themeCss } from './themeCss'
 // TD-146: the chat pills are thunder-core's .action-button with the
 // .action-button--muted text modifier, because .action-button's own
 // --color-accent-light caption reads at about 2.3:1 on Light's surface.
+// Checked on the drawer surface only: the overlay header's pills sit on
+// --color-bg-alt, where muted text reads 4.42:1 in Light, as it did before.
 const overrides = readFileSync(resolve(__dirname, '../theme/bootstrap-overrides.css'), 'utf8')
 const token = tokenReader(themeCss)
 

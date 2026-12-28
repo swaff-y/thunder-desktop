@@ -73,6 +73,22 @@ describe("ChatDrawer", () => {
     expect(drawer()).toHaveAttribute("aria-modal", "true");
   });
 
+  // TD-146: hover, focus ring and disabled come from thunder-core's
+  // .action-button, with the app's muted caption text.
+  it("draws its pill buttons as thunder-core action buttons", async () => {
+    const user = userEvent.setup();
+    renderDrawer();
+
+    await user.click(trigger());
+
+    for (const name of ["Widen", "Close", "Clear", "Record Update"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "action-button",
+        "action-button--muted",
+      );
+    }
+  });
+
   it("closes on the Close button", async () => {
     const user = userEvent.setup();
     renderDrawer();

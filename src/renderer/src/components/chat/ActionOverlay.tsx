@@ -72,7 +72,7 @@ function OverlayList({ card }: { card: ListCard }): React.JSX.Element {
               <td>
                 {row.cta !== undefined && (
                   <Link
-                    className="action-overlay-cta"
+                    className="action-button action-button--muted action-overlay-cta"
                     to={row.cta.to}
                     aria-label={`${row.cta.label}: ${row.name}`}
                   >
@@ -162,11 +162,11 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
       </div>
 
       <div className="action-overlay-actions">
-        <button type="button" className="action-overlay-btn" onClick={copy}>
+        <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={copy}>
           Copy ID
         </button>
         {card.route !== undefined && (
-          <Link className="action-overlay-btn" to={card.route}>
+          <Link className="action-button action-button--muted action-overlay-btn" to={card.route}>
             Open in catalogue
           </Link>
         )}
@@ -255,11 +255,11 @@ export default function ActionOverlay({
         {list && <h2 className="action-overlay-title">{head.title}</h2>}
         <code className="action-overlay-tool">{head.tool}</code>
         {canGoBack && (
-          <button type="button" className="action-overlay-btn" onClick={handleBackToList}>
+          <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={handleBackToList}>
             Back to list
           </button>
         )}
-        <button type="button" className="action-overlay-btn" onClick={onClose}>
+        <button type="button" className="action-button action-button--muted action-overlay-btn" onClick={onClose}>
           Close
         </button>
       </header>
@@ -314,20 +314,9 @@ export default function ActionOverlay({
           color: var(--color-accent-light);
           font-size: var(--text-caption);
         }
-        .action-overlay-btn {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
+        .action-overlay-btn,
+        .action-overlay-cta {
           white-space: nowrap;
-        }
-        .action-overlay-btn:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .action-overlay-body {
           flex: 1;
@@ -384,19 +373,6 @@ export default function ActionOverlay({
         .action-overlay-metric {
           text-align: right;
           white-space: nowrap;
-        }
-        .action-overlay-cta {
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
-          white-space: nowrap;
-        }
-        .action-overlay-cta:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .action-overlay-empty,
         .action-overlay-foot {

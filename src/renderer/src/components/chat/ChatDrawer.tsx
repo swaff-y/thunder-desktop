@@ -82,10 +82,10 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
       >
         <header className="chat-drawer-header">
           <h2 className="chat-drawer-title">Catalogue chat</h2>
-          <button type="button" className="chat-drawer-btn" onClick={handleToggleWidth}>
+          <button type="button" className="action-button action-button--muted" onClick={handleToggleWidth}>
             {isWide ? "Narrow" : "Widen"}
           </button>
-          <button type="button" className="chat-drawer-btn" onClick={onClose}>
+          <button type="button" className="action-button action-button--muted" onClick={onClose}>
             Close
           </button>
         </header>
@@ -131,19 +131,6 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
           font-size: var(--text-h3);
           font-weight: var(--weight-semibold);
           margin: 0;
-        }
-        .chat-drawer-btn {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .chat-drawer-btn:hover {
-          border-color: var(--color-accent);
-          color: var(--color-accent);
         }
         @media (prefers-reduced-motion: reduce) {
           .chat-drawer {

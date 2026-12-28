@@ -34,6 +34,19 @@ body {
   padding: var(--space-md);
 }
 
+/* ─── Action button ─── */
+/* thunder-core's .action-button sets its caption in --color-accent-light,
+   which reads at about 2.3:1 on Light's surface. The chat pills keep muted
+   text that brightens with the border on hover and focus. */
+.action-button--muted {
+  color: var(--color-text-muted);
+}
+
+.action-button--muted:hover:not(:disabled),
+.action-button--muted:focus-visible {
+  color: var(--color-text);
+}
+
 /* ─── Form Controls ─── */
 .form-control {
   background: var(--color-surface);

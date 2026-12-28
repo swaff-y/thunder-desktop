@@ -235,9 +235,10 @@ export function registerChatHandlers(): void {
         onTurnId: pushWhileLive(THUNDER_IPC_CHANNELS.chatTurnId),
         // TD-073: main holds the client but nothing that survives a reload,
         // so the conversation the renderer restored is what this turn
-        // continues, and the one it mints goes back to be persisted. Absent
-        // on the first question of a fresh install.
+        // continues. Absent on the first question of a fresh install.
         conversation: request.conversation,
+        // The other direction: the conversation the turn mints goes back to
+        // the renderer to be persisted.
         onConversation: pushWhileLive(THUNDER_IPC_CHANNELS.chatConversation)
       })
       return outcome.state === 'settled' ? outcome.result : CANCELLED_RESULT

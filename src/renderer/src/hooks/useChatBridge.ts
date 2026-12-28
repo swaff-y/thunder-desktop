@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Capabilities, ChatSend, ChatStatus, TurnLifecycle } from "@swaff-y/thunder-core";
 
 /**
- * Where one turn's pushes land. The store supplies them per `send`: main
- * polls the turn, so status (TD-056), usage (TD-072), the minted
- * conversation (TD-073) and the turn id the upload card mints by (TD-114)
- * all arrive as messages rather than as the return value.
+ * The turn's lifecycle plus its status sink, held while the turn is live.
+ * Only the `on*` members are read: main polls the turn, so status (TD-056),
+ * usage (TD-072), the minted conversation (TD-073) and the turn id the
+ * upload card mints by (TD-114) all arrive as messages rather than as the
+ * return value. The whole lifecycle is kept, not a pick of its callbacks,
+ * so a new thunder-core callback needs only its subscription line below.
  */
 type TurnSinks = TurnLifecycle & { onStatus: (status: ChatStatus) => void };
 

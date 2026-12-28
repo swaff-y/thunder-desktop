@@ -83,16 +83,18 @@ const COMMANDS = {
   /**
    * `ask <question>` — types into the chat composer and submits it.
    *
-   * React controls the input, so assigning `.value` is discarded on the next
-   * render. The native setter plus a bubbling `input` event is what React's
-   * synthetic layer listens for.
+   * React controls the composer, so assigning `.value` is discarded on the
+   * next render. The native setter plus a bubbling `input` event is what
+   * React's synthetic layer listens for. The setter comes from the element's
+   * own prototype: `#chat-question` is a `<textarea>`, and the
+   * `HTMLInputElement` setter throws `Illegal invocation` on one.
    */
   async ask(...words) {
     const question = words.join(' ')
     const ok = await requirePage().evaluate((q) => {
       const el = document.querySelector('#chat-question')
       if (!el) return false
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, q)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, q)
       el.dispatchEvent(new Event('input', { bubbles: true }))
       document.querySelector('.chat-submit')?.click()
       return true

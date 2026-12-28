@@ -3,7 +3,8 @@ import { createRef, type Ref } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer, { type VideoPlayerHandle } from "../VideoPlayer";
-import { FRAME_HOLD_MAX_MS, MIN_SWAP_INTERVAL_MS } from "../../../hooks/useLeasedVideoSource";
+import { FRAME_HOLD_MAX_MS } from "../../../hooks/useLeasedVideoSource";
+import { MIN_SWAP_INTERVAL_MS } from "../../../hooks/leasedVideoSource";
 
 const fetchMediaUrl = vi.fn();
 

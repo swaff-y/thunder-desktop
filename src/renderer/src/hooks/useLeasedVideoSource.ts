@@ -2,8 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObjec
 import { initialLeasedSource, nextLeasedSource, type LeasedSourceEvent } from "./leasedVideoSource";
 import { useMediaLease } from "./useMediaLease";
 
-export { MIN_SWAP_INTERVAL_MS } from "./leasedVideoSource";
-
 // TD-046: a `<video>` whose fetch stalls never retries on its own. Once a
 // stall outlasts this debounce the lease is refetched, so the stalled fetch
 // restarts on a fresh URL through the same swap that keeps the position. Five
@@ -54,63 +52,69 @@ export function useLeasedVideoSource(
       const video = videoRef.current;
       if (!video) return;
 
-      const swap = (url: string): void => {
-        clearSwapTimer(swapTimerRef);
-        step({
-          type: "swapped",
-          url,
-          now: performance.now(),
-          playback:
-            video.readyState >= HTMLMediaElement.HAVE_METADATA
-              ? { time: video.currentTime, paused: video.paused }
-              : null,
-        });
-      };
+      // Read when the swap goes in, not when its URL arrived.
+      const swapped = (url: string): LeasedSourceEvent => ({
+        type: "swapped",
+        url,
+        now: performance.now(),
+        playback:
+          video.readyState >= HTMLMediaElement.HAVE_METADATA
+            ? { time: video.currentTime, paused: video.paused }
+            : null,
+      });
 
-      const step = (event: LeasedSourceEvent): void => {
-        const { source, commands } = nextLeasedSource(sourceRef.current, event);
-        sourceRef.current = source;
-        for (const command of commands) {
-          switch (command.type) {
-            case "swapNow":
-              swap(command.url);
-              break;
-            case "swapIn":
-              clearSwapTimer(swapTimerRef);
-              swapTimerRef.current = setTimeout(() => swap(command.url), command.ms);
-              break;
-            case "load":
-              video.autoplay = command.autoplay;
-              video.src = command.url;
-              break;
-            case "seek":
-              video.currentTime = command.time;
-              break;
-            case "holdFrame":
-              holdFrame(video, frameRef, frameTimerRef);
-              break;
-            case "releaseFrame":
-              releaseFrame(frameRef, frameTimerRef);
-              break;
-            case "refetch":
-              void refetch();
-              break;
-            case "showFault":
-              setFaultedSrc(video.getAttribute("src"));
-              break;
-            case "teardown":
-              video.pause();
-              // Clearing src + load() tears the media element down so Chromium
-              // closes the in-flight range request to the media URL. Pause alone
-              // leaves the connection open.
-              video.removeAttribute("src");
-              video.load();
-              break;
+      // A `swapNow` queues its `swapped` event behind the commands of the
+      // step that asked for it, so no step runs against a state the reducer
+      // has already moved past.
+      const run = (first: LeasedSourceEvent): void => {
+        const queue: Array<() => LeasedSourceEvent> = [() => first];
+        for (let next = queue.shift(); next; next = queue.shift()) {
+          const { source, commands } = nextLeasedSource(sourceRef.current, next());
+          sourceRef.current = source;
+          // The timer only ever stands for the waiting URL.
+          if (source.waitingUrl === null) clearSwapTimer(swapTimerRef);
+          for (const command of commands) {
+            switch (command.type) {
+              case "swapNow":
+                queue.push(() => swapped(command.url));
+                break;
+              case "swapIn":
+                clearSwapTimer(swapTimerRef);
+                swapTimerRef.current = setTimeout(() => run(swapped(command.url)), command.ms);
+                break;
+              case "load":
+                video.autoplay = command.autoplay;
+                video.src = command.url;
+                break;
+              case "seek":
+                video.currentTime = command.time;
+                break;
+              case "holdFrame":
+                holdFrame(video, frameRef, frameTimerRef);
+                break;
+              case "releaseFrame":
+                releaseFrame(frameRef, frameTimerRef);
+                break;
+              case "refetch":
+                void refetch();
+                break;
+              case "showFault":
+                setFaultedSrc(video.getAttribute("src"));
+                break;
+              case "teardown":
+                video.pause();
+                // Clearing src + load() tears the media element down so Chromium
+                // closes the in-flight range request to the media URL. Pause alone
+                // leaves the connection open.
+                video.removeAttribute("src");
+                video.load();
+                break;
+            }
           }
         }
       };
 
-      step(event);
+      run(event);
     },
     [videoRef, refetch]
   );
@@ -120,7 +124,6 @@ export function useLeasedVideoSource(
   // its position before this code could read them. An effect event, so only
   // a new URL swaps, never a new `dispatch`.
   const urlArrived = useEffectEvent((url: string): void => {
-    clearSwapTimer(swapTimerRef);
     dispatch({ type: "urlArrived", url, now: performance.now() });
   });
   useEffect(() => {

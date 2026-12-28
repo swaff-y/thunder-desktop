@@ -24,7 +24,7 @@ function commandsAfter(events: readonly LeasedSourceEvent[]): readonly LeasedSou
   return commands;
 }
 
-// The first URL is loaded at t=0, ready, and playing at 30 s.
+// The first URL is loaded at t=0 and ready.
 const firstLoad: LeasedSourceEvent[] = [
   { type: "urlArrived", url: A, now: 0 },
   { type: "swapped", url: A, now: 0, playback: null },
@@ -32,6 +32,7 @@ const firstLoad: LeasedSourceEvent[] = [
   { type: "settled", via: "canPlay" },
 ];
 // Then a refresh at t=1000 swaps B in while playing at 30 s.
+const afterInterval = 1000 + MIN_SWAP_INTERVAL_MS;
 const refreshed: LeasedSourceEvent[] = [
   ...firstLoad,
   { type: "urlArrived", url: B, now: 1000 },
@@ -76,7 +77,7 @@ const table: Row[] = [
   },
   {
     rule: "a refresh once the interval has passed swaps in at once",
-    events: [...settledOnB, { type: "urlArrived", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS }],
+    events: [...settledOnB, { type: "urlArrived", url: C, now: afterInterval }],
     commands: [{ type: "swapNow", url: C }],
   },
   // Burst
@@ -191,7 +192,7 @@ const table: Row[] = [
     events: [
       ...settledOnB,
       { type: "urlArrived", url: C, now: 2000 },
-      { type: "swapped", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS, playback: paused(50) },
+      { type: "swapped", url: C, now: afterInterval, playback: paused(50) },
     ],
     commands: [{ type: "holdFrame" }, { type: "load", url: C, autoplay: false }],
   },
@@ -200,8 +201,8 @@ const table: Row[] = [
     events: [
       ...refreshed,
       { type: "metadata", currentTime: 0 },
-      { type: "urlArrived", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS },
-      { type: "swapped", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS, playback: paused(0) },
+      { type: "urlArrived", url: C, now: afterInterval },
+      { type: "swapped", url: C, now: afterInterval, playback: paused(0) },
       { type: "metadata", currentTime: 0 },
     ],
     commands: [{ type: "seek", time: 30 }],
@@ -210,10 +211,20 @@ const table: Row[] = [
     rule: "a swap before the previous load settled keeps it playing",
     events: [
       ...refreshed,
-      { type: "urlArrived", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS },
-      { type: "swapped", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS, playback: paused(0) },
+      { type: "urlArrived", url: C, now: afterInterval },
+      { type: "swapped", url: C, now: afterInterval, playback: paused(0) },
     ],
     commands: [{ type: "holdFrame" }, { type: "load", url: C, autoplay: true }],
+  },
+  {
+    rule: "a swap before the element reached metadata keeps the previous load's resume",
+    events: [
+      ...refreshed,
+      { type: "urlArrived", url: C, now: afterInterval },
+      { type: "swapped", url: C, now: afterInterval, playback: null },
+      { type: "metadata", currentTime: 0 },
+    ],
+    commands: [{ type: "seek", time: 30 }],
   },
   {
     rule: "a swap before the element reached metadata has no resume and autoplays",
@@ -272,8 +283,8 @@ const table: Row[] = [
       { type: "swapped", url: B, now: 1000, playback: paused(42) },
       { type: "metadata", currentTime: 0 },
       { type: "settled", via: "seeked" },
-      { type: "urlArrived", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS },
-      { type: "swapped", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS, playback: paused(60) },
+      { type: "urlArrived", url: C, now: afterInterval },
+      { type: "swapped", url: C, now: afterInterval, playback: paused(60) },
       { type: "metadata", currentTime: 0 },
     ],
     commands: [{ type: "seek", time: 60 }],
@@ -286,11 +297,7 @@ const table: Row[] = [
   },
   {
     rule: "a URL that arrives after stop is ignored",
-    events: [
-      ...settledOnB,
-      { type: "stop" },
-      { type: "urlArrived", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS },
-    ],
+    events: [...settledOnB, { type: "stop" }, { type: "urlArrived", url: C, now: afterInterval }],
     commands: [],
   },
   {
@@ -299,7 +306,7 @@ const table: Row[] = [
       ...settledOnB,
       { type: "urlArrived", url: C, now: 2000 },
       { type: "stop" },
-      { type: "swapped", url: C, now: 1000 + MIN_SWAP_INTERVAL_MS, playback: playing(35) },
+      { type: "swapped", url: C, now: afterInterval, playback: playing(35) },
     ],
     commands: [],
   },

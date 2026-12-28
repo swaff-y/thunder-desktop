@@ -159,17 +159,11 @@ describe("ActionOverlay: a record", () => {
     expect(rail.getAllByRole("button")[2]).toHaveAttribute("aria-current", "true");
   });
 
-  it("draws in Thunder's frame with the record card's title and caption", () => {
+  it("draws the record's frame, id, actions and cast as the card does", () => {
     renderOverlay(recordAction());
 
     const frame = screen.getByRole("region", { name: "Nightjar Sessions" });
     expect(within(frame).getByText("get_record · Record")).toBeInTheDocument();
-  });
-
-  it("draws the record's name, id, actions and cast as the card does", () => {
-    renderOverlay(recordAction());
-
-    expect(screen.getByRole("heading", { name: "Nightjar Sessions" })).toBeInTheDocument();
     expect(screen.getByText("rec-1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy ID" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open in catalogue" })).toBeInTheDocument();

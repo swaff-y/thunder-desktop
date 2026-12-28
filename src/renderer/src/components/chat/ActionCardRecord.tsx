@@ -4,6 +4,7 @@ import type { ChatAction } from "@swaff-y/thunder-core";
 import ImageCarousel, { type CarouselImage } from "../shared/ImageCarousel";
 import { toSingleCard } from "@swaff-y/thunder-core";
 import { ActionCard } from "@swaff-y/thunder-core/web";
+import { singleCaption } from "./card-frame";
 import { ChipSection } from "./record-parts";
 import { useCopyId } from "../../hooks/useCopyId";
 import { useActionImages } from "./useActionImages";
@@ -47,7 +48,7 @@ export default function ActionCardRecord({
   return (
     <ActionCard
       title={card.name}
-      caption={`${card.tool} · ${card.entityLabel}`}
+      caption={singleCaption(card)}
       actions={
         onBackToList === undefined && onExpand === undefined ? undefined : (
           <>

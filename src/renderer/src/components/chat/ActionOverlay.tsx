@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { ChatAction, ListCard, ListRow, SingleCard } from "@swaff-y/thunder-core";
 import { toListCard, toSingleCard } from "@swaff-y/thunder-core";
 import { ActionCard } from "@swaff-y/thunder-core/web";
+import { listCaption, singleCaption } from "./card-frame";
 import ImageCarousel from "../shared/ImageCarousel";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";
@@ -161,9 +162,7 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
         </div>
       )}
 
-      <div className="action-overlay-titles">
-        <code className="action-overlay-id">{card.id}</code>
-      </div>
+      <code className="action-overlay-record-id">{card.id}</code>
 
       <div className="action-overlay-actions">
         <button type="button" className="action-overlay-btn" onClick={copy}>
@@ -230,14 +229,13 @@ export default function ActionOverlay({
   const canGoBack = action.kind === "single" && previousList !== undefined && !showList;
 
   // The frame names the card, not the action: the action carries the raw
-  // tool call, and the adapters are what turn it into a sentence. Title and
-  // caption are the inline card's, so the overlay reads as that card with room.
+  // tool call, and the adapters are what turn it into a sentence.
   const list = shown.kind === "list" ? toListCard(shown, APP_ROUTES, EVERY_ROW) : null;
   const single = shown.kind === "single" ? toSingleCard(shown, APP_ROUTES) : null;
   const head = list
-    ? { title: list.title, caption: `${list.tool} · ${list.metricLabel}` }
+    ? { title: list.title, caption: listCaption(list) }
     : single
-      ? { title: single.name, caption: `${single.tool} · ${single.entityLabel}` }
+      ? { title: single.name, caption: singleCaption(single) }
       : null;
   if (head === null) return null;
 
@@ -287,7 +285,10 @@ export default function ActionOverlay({
         }
         /* The frame fills the dialog rather than sitting in the transcript:
            no outer margin or border, and its body scrolls under a title and
-           caption that stay put. */
+           caption that stay put. ActionCard takes no className, so this
+           leans on thunder-core's .action-card class and on its children following
+           the title and caption: check it when thunder-core is bumped. The frame
+           drops its bottom padding so the body scrolls to the drawer's edge. */
         .action-overlay > .action-card {
           border: none;
           border-radius: 0;
@@ -296,6 +297,7 @@ export default function ActionOverlay({
           flex-direction: column;
           margin: 0;
           min-height: 0;
+          padding-bottom: 0;
         }
         .action-overlay-btn {
           background: none;
@@ -316,6 +318,7 @@ export default function ActionOverlay({
           flex: 1;
           min-height: 0;
           overflow-y: auto;
+          padding-bottom: var(--space-md);
         }
         /* Five columns fit the drawer at both its widths, so the table lays
            itself out rather than scrolling sideways: the name column takes
@@ -437,7 +440,10 @@ export default function ActionOverlay({
           padding: var(--space-xs);
           text-align: center;
         }
-        .action-overlay-titles {
+        .action-overlay-record-id {
+          color: var(--color-text-faint);
+          display: block;
+          font-size: var(--text-caption);
           padding-top: var(--space-md);
         }
         .action-overlay-actions {

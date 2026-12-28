@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { AvatarRef } from "../../../types";
@@ -48,6 +48,15 @@ describe("FranchiseChip", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector(".franchise-chip-avatar")).toHaveTextContent("H");
     expect(screen.getByRole("link", { name: "Franchise: Harbour Saga" })).toBeInTheDocument();
+  });
+
+  it("shows the initial when the avatar url has expired", () => {
+    const { container } = renderChip();
+
+    fireEvent.error(container.querySelector("img") as HTMLImageElement);
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector(".franchise-chip-avatar")).toHaveTextContent("H");
   });
 
   it("links to the franchise page with an accessible name", () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import DesktopCard from "../DesktopCard";
@@ -131,6 +131,28 @@ describe("DesktopCard images", () => {
     });
 
     expect(cardImages().map((img) => img.getAttribute("src"))).toEqual(["https://halo.test/r-1_1.jpg"]);
+  });
+
+  it("shows the placeholder in place of an image whose url has expired", () => {
+    renderCard({
+      ...record,
+      images: [{ url: "https://halo.test/r-1_0.jpg", imageKey: "r-1_0", status: "processed" }],
+    });
+
+    fireEvent.error(cardImages()[0]);
+
+    expect(cardImages()).toHaveLength(0);
+    expect(screen.getByText("No Image")).toBeInTheDocument();
+  });
+
+  it("tries a fresh url after the expired one failed", () => {
+    const slot = (url: string) => ({ url, imageKey: "r-1_0", status: "processed" as const });
+    const { rerenderCard } = renderCard({ ...record, images: [slot("https://halo.test/expired.jpg")] });
+    fireEvent.error(cardImages()[0]);
+
+    rerenderCard({ ...record, images: [slot("https://halo.test/fresh.jpg")] });
+
+    expect(cardImages().map((img) => img.getAttribute("src"))).toEqual(["https://halo.test/fresh.jpg"]);
   });
 
   it("keeps an image showing when a refetch leaves fewer slots with a url", () => {

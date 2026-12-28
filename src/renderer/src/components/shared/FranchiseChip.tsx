@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { AvatarRef } from "../../types";
 import { catalogueRoute } from "../chat/entity-routes";
+import SignedImage from "./SignedImage";
 
 interface FranchiseChipProps {
   franchise: AvatarRef;
@@ -18,11 +19,11 @@ export default function FranchiseChip({ franchise }: FranchiseChipProps) {
         className="franchise-chip"
       >
         <span className="franchise-chip-avatar">
-          {franchise.url ? (
-            <img src={franchise.url} alt="" />
-          ) : (
-            franchise.name.charAt(0).toUpperCase()
-          )}
+          <SignedImage
+            src={franchise.url}
+            alt=""
+            fallback={franchise.name.charAt(0).toUpperCase()}
+          />
         </span>
         <span className="franchise-chip-name">{franchise.name}</span>
       </Link>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { processedImageUrl, type ContentRecord } from "../../types";
+import SignedImage from "../shared/SignedImage";
 
 interface HeroCarouselProps {
   records: ContentRecord[];
@@ -30,12 +31,10 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
 
   return (
     <div className="hero-carousel">
-      {/* Quoted so a ")" or space in the url cannot end url(). jsdom normalises the
-          quotes, so the tests cannot see this; it was checked in Chromium (TD-127). */}
-      <div
-        className="hero-backdrop"
-        style={{ backgroundImage: imageUrl ? `url(${JSON.stringify(imageUrl)})` : "none" }}
-      />
+      {/* An <img> and not a CSS background, which fires no error event when its
+          signed url has expired (TD-140). The carousel's own colour shows instead.
+          Keyed by url so each slide remounts and fades in, as the background did. */}
+      <SignedImage key={imageUrl} src={imageUrl} alt="" className="hero-backdrop" fallback={null} />
       <div className="hero-content">
         <h1 className="hero-title">{current.name}</h1>
         <div className="hero-meta">
@@ -68,15 +67,19 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
           border-radius: var(--radius-lg);
           overflow: hidden;
           margin-bottom: var(--space-xl);
+          background-color: var(--color-media);
         }
         .hero-backdrop {
           position: absolute;
           inset: 0;
-          background-color: var(--color-media);
-          background-size: cover;
-          background-position: center;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
           filter: brightness(0.4);
-          transition: background-image 0.5s;
+          animation: hero-backdrop-in 0.5s;
+        }
+        @keyframes hero-backdrop-in {
+          from { opacity: 0; }
         }
         .hero-content {
           position: relative;

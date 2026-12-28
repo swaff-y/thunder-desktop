@@ -272,16 +272,12 @@ export default function CategoryList() {
           bottom: 0;
           left: 0;
           right: 0;
+          /* TD-132, TD-147: the scrim is at full strength where the text
+             starts, so the text reads at 4.5:1 over any image or the
+             placeholder in every theme. */
           --dlc-text-top: var(--space-xl);
-          background: linear-gradient(transparent, var(--color-scrim-strong));
-          padding: var(--dlc-text-top) var(--space-md) var(--space-md);
-        }
-        /* TD-132: in Light the scrim is at full strength where the text
-           starts, so the white text reads at 4.5:1 over any image or the
-           near-white placeholder. Original and Dark keep their longer fade,
-           so they look as they did. */
-        :root[data-theme="light"] .dlc-overlay {
           background: linear-gradient(transparent, var(--color-scrim-strong) var(--dlc-text-top));
+          padding: var(--dlc-text-top) var(--space-md) var(--space-md);
         }
         .dlc-flag {
           position: absolute;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ChatPanel, { COMPOSER_INPUT_ID } from "./ChatPanel";
+import { PILL_BUTTON } from "./pill-button";
 
 interface ChatDrawerProps {
   open: boolean;
@@ -82,10 +83,10 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
       >
         <header className="chat-drawer-header">
           <h2 className="chat-drawer-title">Catalogue chat</h2>
-          <button type="button" className="chat-drawer-btn" onClick={handleToggleWidth}>
+          <button type="button" className={PILL_BUTTON} onClick={handleToggleWidth}>
             {isWide ? "Narrow" : "Widen"}
           </button>
-          <button type="button" className="chat-drawer-btn" onClick={onClose}>
+          <button type="button" className={PILL_BUTTON} onClick={onClose}>
             Close
           </button>
         </header>
@@ -131,19 +132,6 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
           font-size: var(--text-h3);
           font-weight: var(--weight-semibold);
           margin: 0;
-        }
-        .chat-drawer-btn {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .chat-drawer-btn:hover {
-          border-color: var(--color-accent);
-          color: var(--color-accent);
         }
         @media (prefers-reduced-motion: reduce) {
           .chat-drawer {

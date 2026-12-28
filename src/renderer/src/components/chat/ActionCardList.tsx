@@ -1,4 +1,5 @@
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import { toListCard, type ListRow } from "@swaff-y/thunder-core";
@@ -39,7 +40,7 @@ export default function ActionCardList({
       caption={listCaption(card)}
       actions={
         onExpand === undefined ? undefined : (
-          <button type="button" className="card-list-expand" onClick={onExpand}>
+          <button type="button" className={PILL_BUTTON} onClick={onExpand}>
             Expand
           </button>
         )
@@ -68,7 +69,7 @@ export default function ActionCardList({
                 </span>
                 {row.cta !== undefined && (
                   <Link
-                    className="card-list-cta"
+                    className={`${PILL_BUTTON} card-list-cta`}
                     to={row.cta.to}
                     aria-label={`${row.cta.label}: ${row.name}`}
                   >
@@ -88,19 +89,6 @@ export default function ActionCardList({
       )}
 
       <style>{`
-        .card-list-expand {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .card-list-expand:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
-        }
         .card-list-rows {
           list-style: none;
           margin: 0;
@@ -155,18 +143,7 @@ export default function ActionCardList({
           text-align: right;
         }
         .card-list-cta {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
           white-space: nowrap;
-        }
-        .card-list-cta:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .card-list-empty,
         .card-list-foot {

@@ -10,6 +10,7 @@ import ActionCardQueue from "./ActionCardQueue";
 import ActionCardRecord from "./ActionCardRecord";
 import ActionCardUpload from "./ActionCardUpload";
 import ActionRowImage from "./ActionRowImage";
+import { PILL_BUTTON } from "./pill-button";
 import RecordUpdateForm from "./RecordUpdateForm";
 import { EMPTY_RECORD_UPDATE, formatRecordUpdate, type RecordUpdateFields } from "./record-update";
 import type { ListRow } from "@swaff-y/thunder-core";
@@ -395,7 +396,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
   return (
     <div className="chat-panel">
       <header className="chat-header" inert={covered}>
-        <button type="button" className="chat-clear" onClick={handleClear}>
+        <button type="button" className={PILL_BUTTON} onClick={handleClear}>
           Clear
         </button>
       </header>
@@ -457,7 +458,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
       <p className="chat-usage">{usageSummary}</p>
 
       <div className="chat-record-toggle" inert={covered}>
-        <button type="button" className="chat-pill" onClick={handleToggleForm}>
+        <button type="button" className={PILL_BUTTON} onClick={handleToggleForm}>
           {isFormOpen ? "Back to Chat" : "Record Update"}
         </button>
       </div>
@@ -523,19 +524,6 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           display: flex;
           justify-content: flex-end;
           padding: var(--space-sm) var(--space-md);
-        }
-        .chat-clear {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .chat-clear:disabled {
-          cursor: default;
-          opacity: 0.5;
         }
         .chat-transcript {
           flex: 1;
@@ -678,20 +666,6 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           border-top: 1px solid var(--color-border);
           display: flex;
           padding: var(--space-sm) var(--space-md) 0;
-        }
-        .chat-pill {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-        }
-        .chat-pill:hover,
-        .chat-pill:focus-visible {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         /* The rule above the composer is the toggle's, so it stays put when
            the record-update form takes the composer's place. */

@@ -7,6 +7,7 @@ import { listCaption, singleCaption } from "./card-frame";
 import ImageCarousel from "../shared/ImageCarousel";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { ChipSection } from "./record-parts";
 import { useCopyId } from "../../hooks/useCopyId";
 import { useActionImages } from "./useActionImages";
@@ -78,7 +79,7 @@ function OverlayList({ card }: { card: ListCard }): React.JSX.Element {
               <td>
                 {row.cta !== undefined && (
                   <Link
-                    className="action-overlay-cta"
+                    className={`${PILL_BUTTON} action-overlay-btn`}
                     to={row.cta.to}
                     aria-label={`${row.cta.label}: ${row.name}`}
                   >
@@ -165,11 +166,11 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
       <code className="action-overlay-record-id">{card.id}</code>
 
       <div className="action-overlay-actions">
-        <button type="button" className="action-overlay-btn" onClick={copy}>
+        <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={copy}>
           Copy ID
         </button>
         {card.route !== undefined && (
-          <Link className="action-overlay-btn" to={card.route}>
+          <Link className={`${PILL_BUTTON} action-overlay-btn`} to={card.route}>
             Open in catalogue
           </Link>
         )}
@@ -255,11 +256,11 @@ export default function ActionOverlay({
         actions={
           <>
             {canGoBack && (
-              <button type="button" className="action-overlay-btn" onClick={handleBackToList}>
+              <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={handleBackToList}>
                 Back to list
               </button>
             )}
-            <button type="button" className="action-overlay-btn" onClick={onClose}>
+            <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={onClose}>
               Close
             </button>
           </>
@@ -300,19 +301,7 @@ export default function ActionOverlay({
           padding-bottom: 0;
         }
         .action-overlay-btn {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
           white-space: nowrap;
-        }
-        .action-overlay-btn:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .action-overlay-body {
           flex: 1;
@@ -369,19 +358,6 @@ export default function ActionOverlay({
         .action-overlay-metric {
           text-align: right;
           white-space: nowrap;
-        }
-        .action-overlay-cta {
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
-          white-space: nowrap;
-        }
-        .action-overlay-cta:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .action-overlay-empty,
         .action-overlay-foot {

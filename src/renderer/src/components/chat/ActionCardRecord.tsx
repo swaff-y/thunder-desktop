@@ -1,4 +1,5 @@
 import { APP_ROUTES } from "./entity-routes";
+import { PILL_BUTTON } from "./pill-button";
 import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import ImageCarousel, { type CarouselImage } from "../shared/ImageCarousel";
@@ -53,12 +54,12 @@ export default function ActionCardRecord({
         onBackToList === undefined && onExpand === undefined ? undefined : (
           <>
             {onBackToList !== undefined && (
-              <button type="button" className="card-single-button" onClick={onBackToList}>
+              <button type="button" className={PILL_BUTTON} onClick={onBackToList}>
                 Back to list
               </button>
             )}
             {onExpand !== undefined && (
-              <button type="button" className="card-single-button" onClick={onExpand}>
+              <button type="button" className={PILL_BUTTON} onClick={onExpand}>
                 Expand
               </button>
             )}
@@ -112,11 +113,11 @@ export default function ActionCardRecord({
       <ChipSection heading="Tags" chips={card.tags} />
 
       <footer className="card-single-foot">
-        <button type="button" className="card-single-button" onClick={copy}>
+        <button type="button" className={PILL_BUTTON} onClick={copy}>
           Copy ID
         </button>
         {card.route !== undefined && (
-          <Link className="card-single-button" to={card.route}>
+          <Link className={PILL_BUTTON} to={card.route}>
             Open in catalogue
           </Link>
         )}
@@ -192,20 +193,6 @@ export default function ActionCardRecord({
           gap: var(--space-sm);
           margin-top: var(--space-md);
           padding-top: var(--space-sm);
-        }
-        .card-single-button {
-          background: none;
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text-muted);
-          cursor: pointer;
-          font-size: var(--text-caption);
-          padding: var(--space-xs) var(--space-md);
-          text-decoration: none;
-        }
-        .card-single-button:hover {
-          border-color: var(--color-accent);
-          color: var(--color-text);
         }
         .card-single-copied {
           color: var(--color-text-muted);

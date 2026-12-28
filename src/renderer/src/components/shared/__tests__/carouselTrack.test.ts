@@ -1,97 +1,96 @@
 import { describe, expect, it } from "vitest";
 import {
-  INITIAL_TRACK,
+  initialTrack,
   shownIndex,
   swipeStep,
   trackReducer,
+  type Direction,
   type TrackAction,
   type TrackState,
 } from "../carouselTrack";
 
 const COUNT = 3;
 
-function run(actions: TrackAction[], from: TrackState = INITIAL_TRACK): TrackState {
+function show(index: number, via: Direction = 1, count = COUNT, animate = true): TrackAction {
+  return { type: "show", index, count, via, animate };
+}
+
+function run(actions: TrackAction[], from: TrackState = initialTrack(0)): TrackState {
   return actions.reduce(trackReducer, from);
 }
 
 describe("trackReducer", () => {
   it("slides forward from the last image onto the first's clone, then settles on the real first", () => {
-    const onClone = run([
-      { type: "move", delta: 1, count: COUNT },
-      { type: "move", delta: 1, count: COUNT },
-      { type: "move", delta: 1, count: COUNT },
-    ]);
+    const onClone = run([show(1), show(2), show(0)]);
 
     expect(onClone).toMatchObject({ pos: COUNT + 1, animate: true });
     expect(shownIndex(onClone.pos, COUNT)).toBe(0);
 
     const settled = trackReducer(onClone, { type: "settle", count: COUNT });
-    expect(settled).toMatchObject({ pos: 1, animate: false, dragPx: null });
+    expect(settled).toEqual({ pos: 1, animate: false, dragPx: null });
   });
 
   it("slides back from the first image onto the last's clone", () => {
-    const state = run([{ type: "move", delta: -1, count: COUNT }]);
+    const state = run([show(COUNT - 1, -1)]);
 
     expect(state.pos).toBe(0);
-    expect(shownIndex(state.pos, COUNT)).toBe(COUNT - 1);
     expect(trackReducer(state, { type: "settle", count: COUNT }).pos).toBe(COUNT);
   });
 
-  it("never moves past a clone", () => {
-    const state = run([{ type: "move", delta: -1, count: COUNT }, { type: "move", delta: -1, count: COUNT }]);
-    expect(state.pos).toBe(0);
+  it("goes straight to a slide that is not a neighbour", () => {
+    const fiveImages = { ...show(3), count: 5 } as TrackAction;
+    expect(run([fiveImages])).toMatchObject({ pos: 4, animate: true });
   });
 
-  it("follows the drag without animating, and springs back on a zero move", () => {
-    const dragged = run([
-      { type: "grab", count: COUNT },
-      { type: "drag", px: -40 },
-    ]);
-    expect(dragged).toMatchObject({ pos: 1, animate: false, dragPx: -40 });
+  it("takes the way the step asked when two images make both ways a neighbour", () => {
+    expect(run([show(1, 1, 2)]).pos).toBe(2);
+    expect(run([show(1, -1, 2)]).pos).toBe(0);
+  });
 
-    expect(trackReducer(dragged, { type: "move", delta: 0, count: COUNT })).toMatchObject({
+  // A second click inside the 1s slide arrives while the track still sits
+  // on a clone; it must move on, not sweep back across every slide.
+  it("cuts on from a clone that has not settled rather than sliding backwards", () => {
+    const onClone = run([show(1), show(2), show(0)]);
+
+    expect(trackReducer(onClone, show(1))).toEqual({ pos: 2, animate: false, dragPx: null });
+  });
+
+  it("cuts straight to the real slide when it may not animate", () => {
+    expect(trackReducer(initialTrack(COUNT - 1), show(0, 1, COUNT, false))).toEqual({
       pos: 1,
-      animate: true,
+      animate: false,
       dragPx: null,
     });
   });
 
-  it("snaps a grab on a clone to the real slide so the drag starts from it", () => {
-    const onClone: TrackState = { ...INITIAL_TRACK, pos: COUNT + 1, animate: true };
-    expect(trackReducer(onClone, { type: "grab", count: COUNT })).toMatchObject({
-      pos: 1,
-      animate: false,
-      dragPx: 0,
-    });
-  });
-
-  // TD-069: a controlled carousel learns its next slide from the owner, so
-  // a wrapping step still has to travel through the clone.
-  it("shows a named slide through the clone when it is the neighbour in the aimed direction", () => {
-    const atLast: TrackState = { ...INITIAL_TRACK, pos: COUNT };
-    const forward = run([{ type: "aim", direction: 1 }, { type: "show", index: 0, count: COUNT }], atLast);
-    expect(forward.pos).toBe(COUNT + 1);
-
-    const back = run([{ type: "aim", direction: -1 }, { type: "show", index: COUNT - 1, count: COUNT }]);
-    expect(back.pos).toBe(0);
-  });
-
-  it("goes straight to a named slide that is not a neighbour", () => {
-    expect(run([{ type: "show", index: 2, count: COUNT }])).toMatchObject({ pos: 3, animate: true });
-  });
-
   it("always lands a show on the slide it names", () => {
     for (let pos = 0; pos <= COUNT + 1; pos++) {
-      for (const direction of [1, -1] as const) {
+      for (const via of [1, -1] as const) {
         for (let index = 0; index < COUNT; index++) {
-          const state = trackReducer(
-            { ...INITIAL_TRACK, pos, direction },
-            { type: "show", index, count: COUNT }
-          );
+          const state = trackReducer({ pos, animate: false, dragPx: null }, show(index, via));
           expect(shownIndex(state.pos, COUNT)).toBe(index);
         }
       }
     }
+  });
+
+  it("follows the drag without animating, and springs back on release", () => {
+    const dragged = run([
+      { type: "grab", count: COUNT },
+      { type: "drag", px: -40 },
+    ]);
+    expect(dragged).toEqual({ pos: 1, animate: false, dragPx: -40 });
+
+    expect(trackReducer(dragged, { type: "release" })).toEqual({ pos: 1, animate: true, dragPx: null });
+  });
+
+  it("snaps a grab on a clone to the real slide so the drag starts from it", () => {
+    const onClone: TrackState = { pos: COUNT + 1, animate: true, dragPx: null };
+    expect(trackReducer(onClone, { type: "grab", count: COUNT })).toEqual({
+      pos: 1,
+      animate: false,
+      dragPx: 0,
+    });
   });
 });
 

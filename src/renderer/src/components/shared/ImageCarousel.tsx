@@ -1,7 +1,7 @@
-import { useEffect, useEffectEvent, useReducer, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useReducer, useRef, useState, type ReactNode } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import {
-  INITIAL_TRACK,
+  initialTrack,
   shownIndex,
   swipeStep,
   trackReducer,
@@ -83,18 +83,13 @@ function Slide({
   );
 }
 
-interface TrackProps {
-  images: CarouselImage[];
-  autoAdvance: boolean;
-  showControls: boolean;
-  index: number | undefined;
-  onIndexChange: ((index: number) => void) | undefined;
-}
+type TrackProps = Required<Pick<ImageCarouselProps, "images" | "autoAdvance" | "showControls">> &
+  Pick<ImageCarouselProps, "index" | "onIndexChange">;
 
 /**
- * The looping track for two or more images. Uncontrolled, the reducer's
- * position is the index; controlled (TD-069), the `index` prop is, and the
- * track follows it during render.
+ * The looping track for two or more images. The index is the owner's when
+ * `index` is given (TD-069) and this component's own otherwise; either way
+ * the track follows it during render.
  */
 function LoopingTrack({
   images,
@@ -104,44 +99,50 @@ function LoopingTrack({
   onIndexChange,
 }: TrackProps): React.JSX.Element {
   const count = images.length;
-  const [{ pos, animate, dragPx }, dispatch] = useReducer(trackReducer, index, (start) =>
-    start === undefined ? INITIAL_TRACK : { ...INITIAL_TRACK, pos: Math.min(start, count - 1) + 1 }
-  );
+  const [ownIndex, setOwnIndex] = useState(0);
+  const isControlled = index !== undefined;
+  // `index` can outlive a shorter `images` — clamp during render. A value
+  // no slide answers to (negative, NaN) would leave the render-time sync
+  // below dispatching forever, so it reads as the first slide.
+  const requested = Math.trunc(isControlled ? index : ownIndex) || 0;
+  const activeIndex = Math.min(Math.max(requested, 0), count - 1);
+  // With two images both neighbours are the same slide; this is the way the
+  // last step asked to travel.
+  const [via, setVia] = useState<Direction>(1);
+  const [{ pos, animate, dragPx }, dispatch] = useReducer(trackReducer, activeIndex, initialTrack);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const dragStart = useRef<{ x: number; width: number } | null>(null);
-  const isControlled = index !== undefined;
-  const shown = shownIndex(pos, count);
-  // `index` can outlive a shorter `images` — clamp during render.
-  const activeIndex = isControlled ? Math.min(index, count - 1) : shown;
   const dragging = dragPx !== null;
 
-  if (activeIndex !== shown) {
-    dispatch({ type: "show", index: activeIndex, count });
-  }
-
-  function step(delta: Direction): void {
-    if (isControlled) {
-      dispatch({ type: "aim", direction: delta });
-    } else {
-      dispatch({ type: "move", delta, count });
-    }
-    onIndexChange?.(wrapIndex(activeIndex + delta, count));
+  if (shownIndex(pos, count) !== activeIndex) {
+    dispatch({ type: "show", index: activeIndex, count, via, animate: !reducedMotion });
   }
 
   function goTo(next: number): void {
-    if (!isControlled) dispatch({ type: "show", index: next, count });
+    if (!isControlled) setOwnIndex(next);
     onIndexChange?.(next);
+  }
+
+  function step(delta: Direction): void {
+    setVia(delta);
+    goTo(wrapIndex(activeIndex + delta, count));
+  }
+
+  /** Spring a drag back; a step that follows moves on from there. */
+  function release(): void {
+    dragStart.current = null;
+    dispatch({ type: "release" });
   }
 
   const shouldAutoplay = autoAdvance && !reducedMotion && !dragging;
   const autoplayStep = useEffectEvent(() => step(1));
-  // Restarted on every `pos`, so any move — a click, a swipe — buys the
-  // new slide a full 3s.
+  // Restarted on every index change, so any move — a click, a swipe — buys
+  // the new slide a full 3s.
   useEffect(() => {
     if (!shouldAutoplay) return;
     const timer = setTimeout(autoplayStep, AUTOPLAY_MS);
     return () => clearTimeout(timer);
-  }, [pos, shouldAutoplay]);
+  }, [activeIndex, shouldAutoplay]);
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>): void {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -158,19 +159,13 @@ function LoopingTrack({
   function handlePointerUp(e: React.PointerEvent<HTMLDivElement>): void {
     const start = dragStart.current;
     if (!start) return;
-    dragStart.current = null;
+    release();
     const delta = swipeStep(e.clientX - start.x, start.width);
-    if (delta === 0) {
-      dispatch({ type: "move", delta: 0, count });
-    } else {
-      step(delta);
-    }
+    if (delta !== 0) step(delta);
   }
 
   function handlePointerCancel(): void {
-    if (!dragStart.current) return;
-    dragStart.current = null;
-    dispatch({ type: "move", delta: 0, count });
+    if (dragStart.current) release();
   }
 
   function handleTransitionEnd(e: React.TransitionEvent<HTMLDivElement>): void {
@@ -274,6 +269,7 @@ export default function ImageCarousel({
       style={{ height: cssHeight }}
       role="region"
       aria-roledescription="carousel"
+      aria-label="Images"
     >
       {images.length === 1 ? (
         <div className="carousel-track">

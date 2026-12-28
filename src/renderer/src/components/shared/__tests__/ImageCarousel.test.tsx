@@ -51,7 +51,10 @@ describe("ImageCarousel", () => {
   it("is a labelled carousel region whose slides are groups named by position", () => {
     render(<ImageCarousel images={IMAGES} autoAdvance={false} />);
 
-    expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
+    expect(screen.getByRole("region", { name: "Images" })).toHaveAttribute(
+      "aria-roledescription",
+      "carousel"
+    );
     expect(screen.getByRole("group")).toHaveAttribute("aria-roledescription", "slide");
     expect(visibleSlide()).toBe("1 of 3");
   });
@@ -98,6 +101,35 @@ describe("ImageCarousel", () => {
     render(<ImageCarousel images={IMAGES} />);
 
     tick(60_000);
+    expect(visibleSlide()).toBe("1 of 3");
+  });
+
+  it("cuts rather than slides when the user prefers reduced motion", () => {
+    reducedMotion = true;
+    render(<ImageCarousel images={IMAGES} autoAdvance={false} showControls />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous image" }));
+
+    expect(visibleSlide()).toBe("3 of 3");
+    expect(track().style.transition).toBe("none");
+    expect(track().style.transform).toBe("translateX(calc(-300% + 0px))");
+  });
+
+  it("takes a second click at the wrap before the slide has settled", () => {
+    render(<ImageCarousel images={IMAGES} autoAdvance={false} showControls />);
+    const next = screen.getByRole("button", { name: "Next image" });
+
+    fireEvent.click(next);
+    fireEvent.click(next);
+    fireEvent.click(next);
+    fireEvent.click(next);
+
+    expect(visibleSlide()).toBe("2 of 3");
+  });
+
+  it("reads an index no slide answers to as the first slide", () => {
+    render(<ImageCarousel images={IMAGES} index={-1} autoAdvance={false} />);
+
     expect(visibleSlide()).toBe("1 of 3");
   });
 

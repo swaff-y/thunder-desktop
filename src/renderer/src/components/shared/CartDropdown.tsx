@@ -15,7 +15,6 @@ function CartItem({ item, onRemove }: CartItemProps) {
   const { data } = useRecord(item.id);
   const current = data ?? item;
   const thumbUrl = processedImageUrl(current);
-  const noImage = <div className="cart-item-no-img" />;
 
   function handleRemove() {
     onRemove(item.id);
@@ -24,7 +23,7 @@ function CartItem({ item, onRemove }: CartItemProps) {
   return (
     <li className="cart-item">
       <div className="cart-item-thumb">
-        {thumbUrl ? <SignedImage src={thumbUrl} alt="" fallback={noImage} /> : noImage}
+        <SignedImage src={thumbUrl} alt="" fallback={<div className="cart-item-no-img" />} />
       </div>
       <span className="cart-item-name">{current.name}</span>
       <button className="cart-item-remove" onClick={handleRemove} aria-label={`Remove ${current.name}`}>

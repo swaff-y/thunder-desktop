@@ -20,6 +20,10 @@ interface CardImageProps {
   isActive: boolean;
 }
 
+function CardPlaceholder({ className = "" }: { className?: string }) {
+  return <div className={`${className} desktop-card-placeholder`}>No Image</div>;
+}
+
 function CardImage({ src, alt, isActive }: CardImageProps) {
   const className = `carousel-img ${isActive ? "active" : ""}`;
   return (
@@ -27,7 +31,7 @@ function CardImage({ src, alt, isActive }: CardImageProps) {
       src={src}
       alt={alt}
       className={className}
-      fallback={<div className={`${className} desktop-card-placeholder`}>No Image</div>}
+      fallback={<CardPlaceholder className={className} />}
     />
   );
 }
@@ -64,7 +68,7 @@ export default function DesktopCard({ record }: DesktopCardProps) {
             />
           ))
         ) : (
-          <div className="desktop-card-placeholder">No Image</div>
+          <CardPlaceholder />
         )}
         <div className="desktop-card-overlay">
           <span className="play-icon">&#9654;</span>

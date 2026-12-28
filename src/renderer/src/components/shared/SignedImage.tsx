@@ -1,8 +1,9 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 
 type SignedImageProps = Omit<ComponentProps<"img">, "src" | "onError"> & {
-  src: string;
-  /** Rendered in place of the image once `src` fails to load. */
+  /** Null while the slot has no processed image; the fallback shows then too. */
+  src: string | null | undefined;
+  /** Rendered in place of the image when there is no `src` or it fails to load. */
   fallback: ReactNode;
 };
 
@@ -12,13 +13,14 @@ type SignedImageProps = Omit<ComponentProps<"img">, "src" | "onError"> & {
  * showing a broken image. The failure is remembered per `src`, so the fresh
  * URL a refetch brings is tried again.
  */
-export default function SignedImage({ src, fallback, ...imgProps }: SignedImageProps) {
+export default function SignedImage({ src, fallback, ...imgProps }: SignedImageProps): ReactNode {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
+  if (!src || failedSrc === src) return fallback;
+
   function handleError() {
-    setFailedSrc(src);
+    setFailedSrc(src ?? null);
   }
 
-  if (failedSrc === src) return fallback;
   return <img {...imgProps} src={src} onError={handleError} />;
 }

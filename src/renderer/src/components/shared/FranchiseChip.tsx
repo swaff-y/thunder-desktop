@@ -10,7 +10,6 @@ interface FranchiseChipProps {
 export default function FranchiseChip({ franchise }: FranchiseChipProps) {
   const to = catalogueRoute("franchise", franchise.id);
   if (!to) return null;
-  const initial = franchise.name.charAt(0).toUpperCase();
 
   return (
     <>
@@ -20,7 +19,11 @@ export default function FranchiseChip({ franchise }: FranchiseChipProps) {
         className="franchise-chip"
       >
         <span className="franchise-chip-avatar">
-          {franchise.url ? <SignedImage src={franchise.url} alt="" fallback={initial} /> : initial}
+          <SignedImage
+            src={franchise.url}
+            alt=""
+            fallback={franchise.name.charAt(0).toUpperCase()}
+          />
         </span>
         <span className="franchise-chip-name">{franchise.name}</span>
       </Link>

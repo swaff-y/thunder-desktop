@@ -32,8 +32,9 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
   return (
     <div className="hero-carousel">
       {/* An <img> and not a CSS background, which fires no error event when its
-          signed url has expired (TD-140). The carousel's own colour shows instead. */}
-      {imageUrl && <SignedImage src={imageUrl} alt="" className="hero-backdrop" fallback={null} />}
+          signed url has expired (TD-140). The carousel's own colour shows instead.
+          Keyed by url so each slide remounts and fades in, as the background did. */}
+      <SignedImage key={imageUrl} src={imageUrl} alt="" className="hero-backdrop" fallback={null} />
       <div className="hero-content">
         <h1 className="hero-title">{current.name}</h1>
         <div className="hero-meta">
@@ -75,6 +76,10 @@ export default function HeroCarousel({ records }: HeroCarouselProps) {
           height: 100%;
           object-fit: cover;
           filter: brightness(0.4);
+          animation: hero-backdrop-in 0.5s;
+        }
+        @keyframes hero-backdrop-in {
+          from { opacity: 0; }
         }
         .hero-content {
           position: relative;

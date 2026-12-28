@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
 import { toListCard, type ListRow } from "@swaff-y/thunder-core";
 import { ActionCard } from "@swaff-y/thunder-core/web";
+import { listCaption } from "./card-frame";
 
 /**
  * TD-057: the design's list card, drawn beneath the answer it belongs to.
@@ -36,7 +37,7 @@ export default function ActionCardList({
   return (
     <ActionCard
       title={card.title}
-      caption={`${card.tool} · ${card.metricLabel}`}
+      caption={listCaption(card)}
       actions={
         onExpand === undefined ? undefined : (
           <button type="button" className={PILL_BUTTON} onClick={onExpand}>

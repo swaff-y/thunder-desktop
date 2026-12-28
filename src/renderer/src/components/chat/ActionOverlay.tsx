@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ChatAction, ListCard, ListRow, SingleCard } from "@swaff-y/thunder-core";
 import { toListCard, toSingleCard } from "@swaff-y/thunder-core";
+import { ActionCard } from "@swaff-y/thunder-core/web";
+import { listCaption, singleCaption } from "./card-frame";
 import ImageCarousel from "../shared/ImageCarousel";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";
@@ -21,6 +23,10 @@ import { useActionImages } from "./useActionImages";
  * `position: absolute; inset: 0` inside the panel, not the window: the
  * drawer's own header stays reachable, which is what keeps `Widen` working
  * while the overlay is open.
+ *
+ * TD-130: the dialog wears the same `ActionCard` frame as the inline card —
+ * the card's title and `tool · label` caption, with `Back to list` and
+ * `Close` in the frame's actions — rather than a header band of its own.
  */
 
 const CAROUSEL_HEIGHT = 300;
@@ -157,10 +163,7 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
         </div>
       )}
 
-      <div className="action-overlay-titles">
-        <h3 className="action-overlay-record-name">{card.name}</h3>
-        <code className="action-overlay-id">{card.id}</code>
-      </div>
+      <code className="action-overlay-record-id">{card.id}</code>
 
       <div className="action-overlay-actions">
         <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={copy}>
@@ -226,14 +229,14 @@ export default function ActionOverlay({
   const shown = showList && previousList !== undefined ? previousList : action;
   const canGoBack = action.kind === "single" && previousList !== undefined && !showList;
 
-  // The header names the card, not the action: the action carries the raw
+  // The frame names the card, not the action: the action carries the raw
   // tool call, and the adapters are what turn it into a sentence.
   const list = shown.kind === "list" ? toListCard(shown, APP_ROUTES, EVERY_ROW) : null;
   const single = shown.kind === "single" ? toSingleCard(shown, APP_ROUTES) : null;
   const head = list
-    ? { kind: "list", title: list.title, tool: list.tool }
+    ? { title: list.title, caption: listCaption(list) }
     : single
-      ? { kind: single.entityLabel, title: single.name, tool: single.tool }
+      ? { title: single.name, caption: singleCaption(single) }
       : null;
   if (head === null) return null;
 
@@ -247,27 +250,26 @@ export default function ActionOverlay({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
     >
-      <header className="action-overlay-head">
-        {/* A record's body already shows its name, so only a list takes the
-            title in the header. */}
-        <span className={`action-overlay-kind${list ? "" : " action-overlay-kind--only"}`}>
-          Action · {head.kind}
-        </span>
-        {list && <h2 className="action-overlay-title">{head.title}</h2>}
-        <code className="action-overlay-tool">{head.tool}</code>
-        {canGoBack && (
-          <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={handleBackToList}>
-            Back to list
-          </button>
-        )}
-        <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={onClose}>
-          Close
-        </button>
-      </header>
-
-      <div className="action-overlay-body">
-        {list ? <OverlayList card={list} /> : single && <OverlaySingle card={single} />}
-      </div>
+      <ActionCard
+        title={head.title}
+        caption={head.caption}
+        actions={
+          <>
+            {canGoBack && (
+              <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={handleBackToList}>
+                Back to list
+              </button>
+            )}
+            <button type="button" className={`${PILL_BUTTON} action-overlay-btn`} onClick={onClose}>
+              Close
+            </button>
+          </>
+        }
+      >
+        <div className="action-overlay-body">
+          {list ? <OverlayList card={list} /> : single && <OverlaySingle card={single} />}
+        </div>
+      </ActionCard>
 
       <style>{`
         .action-overlay {
@@ -282,38 +284,21 @@ export default function ActionOverlay({
         .action-overlay:focus {
           outline: none;
         }
-        .action-overlay-head {
-          align-items: center;
-          background: var(--color-bg-alt);
-          border-bottom: 1px solid var(--color-border);
+        /* The frame fills the dialog rather than sitting in the transcript:
+           no outer margin or border, and its body scrolls under a title and
+           caption that stay put. ActionCard takes no className, so this
+           leans on thunder-core's .action-card class and on its children following
+           the title and caption: check it when thunder-core is bumped. The frame
+           drops its bottom padding so the body scrolls to the drawer's edge. */
+        .action-overlay > .action-card {
+          border: none;
+          border-radius: 0;
           display: flex;
-          flex: none;
-          gap: var(--space-sm);
-          padding: var(--space-sm) var(--space-md);
-        }
-        .action-overlay-kind {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-        .action-overlay-kind--only {
           flex: 1;
-        }
-        .action-overlay-title {
-          color: var(--color-text);
-          flex: 1;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-semibold);
+          flex-direction: column;
           margin: 0;
-          min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .action-overlay-tool {
-          color: var(--color-accent-light);
-          font-size: var(--text-caption);
+          min-height: 0;
+          padding-bottom: 0;
         }
         .action-overlay-btn {
           white-space: nowrap;
@@ -322,7 +307,7 @@ export default function ActionOverlay({
           flex: 1;
           min-height: 0;
           overflow-y: auto;
-          padding: var(--space-md);
+          padding-bottom: var(--space-md);
         }
         /* Five columns fit the drawer at both its widths, so the table lays
            itself out rather than scrolling sideways: the name column takes
@@ -431,14 +416,11 @@ export default function ActionOverlay({
           padding: var(--space-xs);
           text-align: center;
         }
-        .action-overlay-titles {
+        .action-overlay-record-id {
+          color: var(--color-text-faint);
+          display: block;
+          font-size: var(--text-caption);
           padding-top: var(--space-md);
-        }
-        .action-overlay-record-name {
-          color: var(--color-text);
-          font-size: 21px;
-          font-weight: var(--weight-semibold);
-          margin: 0;
         }
         .action-overlay-actions {
           align-items: center;

@@ -35,6 +35,8 @@ async function advance(ms: number): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
+// The timings come from thunder-core; a failure after a thunder-core bump may be
+// its retuning, not a break in how this hook wires them.
 describe("useMediaLease refresh timing", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -65,7 +67,7 @@ describe("useMediaLease refresh timing", () => {
     holdLease();
     await advance(120_000);
 
-    expect(fetchMediaUrl).toHaveBeenCalledTimes(1 + 120_000 / 15_000);
+    expect(fetchMediaUrl).toHaveBeenCalledTimes(9);
   });
 
   it("refreshes a 15-minute lease one minute before it expires", async () => {

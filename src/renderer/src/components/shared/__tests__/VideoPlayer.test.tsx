@@ -128,7 +128,6 @@ describe("VideoPlayer", () => {
     await vi.waitFor(() => expect(video.src).toBe("https://s3.test/a"));
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain("rec-1");
     expect(warn.mock.calls[0][0]).toBe("Media lease for rec-1 lasts 30 s, under the refresh lead");
   });
 

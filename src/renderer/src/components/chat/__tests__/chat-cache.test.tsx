@@ -59,10 +59,42 @@ describe("invalidationsFor", () => {
       ["record", "rec-1"],
       ...COLLECTIONS,
     ]);
-    expect(invalidationsFor(action("request_upload_url", { id: "rec-1" }))).toEqual([
-      ["record", "rec-1"],
+    expect(
+      invalidationsFor(action("request_image_slot_upload_url", { id: "rec-1", slot: "p_1" }))
+    ).toEqual([["record", "rec-1"], ...COLLECTIONS]);
+  });
+
+  it("reads request_upload_url's subject from its entity_type", () => {
+    expect(
+      invalidationsFor(action("request_upload_url", { entity_type: "record", id: "rec-1" }))
+    ).toEqual([["record", "rec-1"], ...COLLECTIONS]);
+    expect(
+      invalidationsFor(action("request_upload_url", { entity_type: "actor", id: "a-1" }))
+    ).toEqual([["entity", "actor", "a-1"], ...COLLECTIONS]);
+  });
+
+  it("invalidates the actor for update_actor, which names no entity_type", () => {
+    expect(invalidationsFor(action("update_actor", { id: "a-1", gender: "female" }))).toEqual([
+      ["entity", "actor", "a-1"],
       ...COLLECTIONS,
     ]);
+  });
+
+  it("invalidates each changed record and every collection for a bulk record write", () => {
+    expect(
+      invalidationsFor(
+        action("bulk_update_records", { record_ids: ["rec-1", "rec-2"], mode: "add", tags: ["x"] })
+      )
+    ).toEqual([["record", "rec-1"], ["record", "rec-2"], ...COLLECTIONS]);
+  });
+
+  it("skips bulk record ids that are not strings", () => {
+    expect(
+      invalidationsFor(action("bulk_update_records", { record_ids: ["rec-1", 7, ""] }))
+    ).toEqual([["record", "rec-1"], ...COLLECTIONS]);
+    expect(invalidationsFor(action("bulk_update_records", { record_ids: "rec-1" }))).toEqual(
+      COLLECTIONS
+    );
   });
 
   it("invalidates the entity under halo-mcp's singular type for an entity write", () => {
@@ -73,9 +105,6 @@ describe("invalidationsFor", () => {
       ["entity", "tag", "t-1"],
       ...COLLECTIONS,
     ]);
-    expect(
-      invalidationsFor(action("request_image_slot_upload_url", { entity_type: "actor", id: "a-1" }))
-    ).toEqual([["entity", "actor", "a-1"], ...COLLECTIONS]);
   });
 
   it("reads a record-typed entity write as a record", () => {
@@ -91,7 +120,7 @@ describe("invalidationsFor", () => {
   });
 
   it("covers every write tool", () => {
-    for (const tool of WRITE_TOOLS) {
+    for (const tool of WRITE_TOOLS.keys()) {
       expect(invalidationsFor(action(tool, {}))).toEqual(COLLECTIONS);
     }
   });

@@ -129,7 +129,7 @@ describe("VideoPlayer", () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toContain("rec-1");
-    expect(warn.mock.calls[0][0]).toContain("lasts 30 s");
+    expect(warn.mock.calls[0][0]).toBe("Media lease for rec-1 lasts 30 s, under the refresh lead");
   });
 
   it("holds the last frame over a refresh swap until the new source can play", async () => {

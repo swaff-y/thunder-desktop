@@ -85,30 +85,28 @@ function write(subjects: SubjectResolver, ...prefixes: (readonly QueryKey[])[]):
  * failure mode as `LIST_TOOLS` (TD-078). A write missing from here leaves the
  * page showing what it showed before the turn.
  *
- * - `unassociate_entity` strips the entity from every record that held it, so
- *   every open record page is stale (`ALL_RECORDS`).
- * - A write that adds or removes a record or an entity changes which rows the
- *   stats tables hold (`STATS`). `bulk_update_records` is one: Halo's
- *   `array_check_and_create` manufactures entities from a record patch.
- * - `record_interaction` adds one to a like, watch or click counter: the
- *   record or entity it names and every stats query, which are built from
- *   those counters. No list renders a counter, so the collections stay.
- * - `manage_user` changes a Cognito account (name, email, groups, enabled,
- *   deleted). Nothing in this app shows an account, so it invalidates nothing;
- *   it is listed so the table covers every halo-mcp write.
+ * `STATS` goes on every write that can add or delete a record or an entity:
+ * the stats tables list entities by name, a new one can rank with a count of
+ * 0, and a deleted one's name goes null.
  */
 export const WRITE_TOOLS: ReadonlyMap<string, WriteEffect> = new Map([
-  ["update_record", write(idOf("record"), COLLECTION_KEYS)],
+  // Halo's `array_check_and_create` manufactures entities from a record patch.
+  ["update_record", write(idOf("record"), COLLECTION_KEYS, STATS)],
   ["reprocess_record", write(idOf("record"), COLLECTION_KEYS)],
   ["request_upload_url", write(typedId, COLLECTION_KEYS)],
   ["request_image_slot_upload_url", write(idOf("record"), COLLECTION_KEYS)],
+  // The same `array_check_and_create`, once per record.
   ["bulk_update_records", write(recordIds, COLLECTION_KEYS, STATS)],
   ["create_record", write(noSubject, COLLECTION_KEYS, STATS)],
   ["update_actor", write(idOf("actor"), COLLECTION_KEYS)],
   ["create_entity", write(noSubject, COLLECTION_KEYS, STATS)],
   ["delete_item", write(typedId, COLLECTION_KEYS, STATS)],
+  // Strips the entity from every record that held it, so any open record page.
   ["unassociate_entity", write(typedId, COLLECTION_KEYS, ALL_RECORDS)],
+  // Adds one to a like, watch or click counter, which every stats query is
+  // built from. No list renders a counter, so the collections stay.
   ["record_interaction", write(typedId, STATS)],
+  // Changes a Cognito account. Nothing in this app shows an account.
   ["manage_user", write(noSubject)],
 ]);
 

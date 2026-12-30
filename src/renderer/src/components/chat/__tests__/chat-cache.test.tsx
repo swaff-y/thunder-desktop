@@ -34,8 +34,9 @@ const COLLECTIONS = [["records"], ["category"], ["randomRecords"], ["userRecords
 const STATS = ["stats"];
 
 /**
- * halo-mcp's write tools: every `halo-mcp/lib/halo_mcp/tools/*.rb` annotated
- * `read_only_hint: false`, as of TD-150.
+ * halo-mcp's write tools as of TD-150, copied by hand: this catches an entry
+ * dropped here, not a tool halo-mcp adds. Rebuild it with
+ * `grep -l 'read_only_hint: false' halo-mcp/lib/halo_mcp/tools/*.rb`.
  */
 const HALO_MCP_WRITE_TOOLS = [
   "bulk_update_records",
@@ -70,11 +71,17 @@ describe("invalidationsFor", () => {
     expect(invalidationsFor(action("get_record", { id: "rec-1" }))).toEqual([]);
   });
 
-  it("invalidates the record and every collection for a record write", () => {
-    expect(invalidationsFor(action("update_record", { id: "rec-1", name: "Foo" }))).toEqual([
+  it("invalidates the record, every collection and the stats for a record patch", () => {
+    // Halo's `array_check_and_create` runs on a single patch as on a bulk one,
+    // so either can add an entity to the stats tables.
+    expect(invalidationsFor(action("update_record", { id: "rec-1", tags: ["t-new"] }))).toEqual([
       ["record", "rec-1"],
       ...COLLECTIONS,
+      STATS,
     ]);
+  });
+
+  it("invalidates the record and every collection for a record write", () => {
     expect(invalidationsFor(action("reprocess_record", { id: "rec-1" }))).toEqual([
       ["record", "rec-1"],
       ...COLLECTIONS,
@@ -234,7 +241,7 @@ describe("ChatWriteTracker", () => {
 
     setTurns([writeTurn("turn-1")]);
 
-    expect(invalidatedKeys()).toEqual([["record", "rec-1"], ...COLLECTIONS]);
+    expect(invalidatedKeys()).toEqual([["record", "rec-1"], ...COLLECTIONS, STATS]);
   });
 
   it("does not invalidate again for the same turn", () => {

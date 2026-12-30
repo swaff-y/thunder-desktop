@@ -9,7 +9,6 @@ import {
   type UploadTarget,
 } from "@swaff-y/thunder-core";
 import ActionCardUpload from "../ActionCardUpload";
-import type { CarouselImage } from "../../shared/ImageCarousel";
 import { uploadAction } from "./fixtures";
 
 const mintUpload = vi.fn();
@@ -22,9 +21,9 @@ vi.mock("../../../api/halo", () => ({
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
 
-let slides: CarouselImage[] = [];
+const useActionImages = vi.fn();
 vi.mock("../useActionImages", () => ({
-  useActionImages: () => ({ slides, isLoading: false, isError: false }),
+  useActionImages: () => useActionImages(),
 }));
 
 const TOM: UploadTarget = { entityType: "actor", id: "f93d", name: "Tom Hardy" };
@@ -76,7 +75,7 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
-  slides = [];
+  useActionImages.mockReturnValue({ slides: [], isLoading: false, isError: false });
   Object.defineProperty(window, "thunder", {
     configurable: true,
     value: { chat: { mintUpload } },
@@ -221,12 +220,6 @@ describe("ActionCardUpload", () => {
   });
 });
 
-/**
- * TD-079: `POST /upload` refuses a subject that is mid-pipeline, and minting
- * is what makes one — so a card that mints blind offers a **Try again** that
- * cannot ever work. The pre-flight `GET` is the only non-destructive way to
- * know, and every path to the network goes through it.
- */
 describe("ActionCardUpload once the upload is done", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -234,7 +227,11 @@ describe("ActionCardUpload once the upload is done", () => {
 
   async function upload(): Promise<void> {
     vi.useFakeTimers();
-    slides = [{ url: "https://halo.test/f93d_0.jpg", imageKey: "f93d_0" }];
+    useActionImages.mockReturnValue({
+      slides: [{ url: "https://halo.test/f93d_0.jpg", imageKey: "f93d_0" }],
+      isLoading: false,
+      isError: false,
+    });
     mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
     putUpload.mockResolvedValue(undefined);
     renderCard(uploadAction(TOM, subject("processing")));
@@ -264,6 +261,12 @@ describe("ActionCardUpload once the upload is done", () => {
   });
 });
 
+/**
+ * TD-079: `POST /upload` refuses a subject that is mid-pipeline, and minting
+ * is what makes one — so a card that mints blind offers a **Try again** that
+ * cannot ever work. The pre-flight `GET` is the only non-destructive way to
+ * know, and every path to the network goes through it.
+ */
 describe("ActionCardUpload against a processing subject", () => {
   afterEach(() => {
     vi.useRealTimers();

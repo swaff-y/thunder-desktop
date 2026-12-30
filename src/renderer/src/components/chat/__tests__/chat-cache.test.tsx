@@ -31,6 +31,27 @@ vi.mock("@swaff-y/thunder-core", async () => {
 });
 
 const COLLECTIONS = [["records"], ["category"], ["randomRecords"], ["userRecords"]];
+const STATS = ["stats"];
+
+/**
+ * halo-mcp's write tools as of TD-150, copied by hand: this catches an entry
+ * dropped here, not a tool halo-mcp adds. Rebuild it with
+ * `grep -l 'read_only_hint: false' halo-mcp/lib/halo_mcp/tools/*.rb`.
+ */
+const HALO_MCP_WRITE_TOOLS = [
+  "bulk_update_records",
+  "create_entity",
+  "create_record",
+  "delete_item",
+  "manage_user",
+  "record_interaction",
+  "reprocess_record",
+  "request_image_slot_upload_url",
+  "request_upload_url",
+  "unassociate_entity",
+  "update_actor",
+  "update_record",
+];
 
 function action(tool: string | null, args: Record<string, unknown> = {}): ChatAction {
   return { kind: "none", tool, args, title: "", result: null } as ChatAction;
@@ -50,11 +71,17 @@ describe("invalidationsFor", () => {
     expect(invalidationsFor(action("get_record", { id: "rec-1" }))).toEqual([]);
   });
 
-  it("invalidates the record and every collection for a record write", () => {
-    expect(invalidationsFor(action("update_record", { id: "rec-1", name: "Foo" }))).toEqual([
+  it("invalidates the record, every collection and the stats for a record patch", () => {
+    // Halo's `array_check_and_create` runs on a single patch as on a bulk one,
+    // so either can add an entity to the stats tables.
+    expect(invalidationsFor(action("update_record", { id: "rec-1", tags: ["t-new"] }))).toEqual([
       ["record", "rec-1"],
       ...COLLECTIONS,
+      STATS,
     ]);
+  });
+
+  it("invalidates the record and every collection for a record write", () => {
     expect(invalidationsFor(action("reprocess_record", { id: "rec-1" }))).toEqual([
       ["record", "rec-1"],
       ...COLLECTIONS,
@@ -85,44 +112,84 @@ describe("invalidationsFor", () => {
       invalidationsFor(
         action("bulk_update_records", { record_ids: ["rec-1", "rec-2"], mode: "add", tags: ["x"] })
       )
-    ).toEqual([["record", "rec-1"], ["record", "rec-2"], ...COLLECTIONS]);
+    ).toEqual([["record", "rec-1"], ["record", "rec-2"], ...COLLECTIONS, STATS]);
   });
 
   it("skips bulk record ids that are not non-empty strings", () => {
     expect(
       invalidationsFor(action("bulk_update_records", { record_ids: ["rec-1", 7, ""] }))
-    ).toEqual([["record", "rec-1"], ...COLLECTIONS]);
-    expect(invalidationsFor(action("bulk_update_records", { record_ids: "rec-1" }))).toEqual(
-      COLLECTIONS
-    );
+    ).toEqual([["record", "rec-1"], ...COLLECTIONS, STATS]);
+    expect(invalidationsFor(action("bulk_update_records", { record_ids: "rec-1" }))).toEqual([
+      ...COLLECTIONS,
+      STATS,
+    ]);
   });
 
-  it("invalidates the entity under halo-mcp's singular type for an entity write", () => {
+  it("invalidates every record page when an entity is unassociated", () => {
+    // halo-mcp `unassociate_entity` takes `entity_type` and `id`, and strips the
+    // entity from every record that held it, so any open record page is stale.
     expect(
       invalidationsFor(action("unassociate_entity", { entity_type: "actor", id: "a-1" }))
-    ).toEqual([["entity", "actor", "a-1"], ...COLLECTIONS]);
+    ).toEqual([["entity", "actor", "a-1"], ...COLLECTIONS, ["record"]]);
+  });
+
+  it("invalidates the deleted item under halo-mcp's singular type, and the stats", () => {
     expect(invalidationsFor(action("delete_item", { entity_type: "tag", id: "t-1" }))).toEqual([
       ["entity", "tag", "t-1"],
       ...COLLECTIONS,
+      STATS,
     ]);
   });
 
   it("reads a record-typed entity write as a record", () => {
     expect(invalidationsFor(action("delete_item", { entity_type: "record", id: "rec-1" }))).toEqual(
-      [["record", "rec-1"], ...COLLECTIONS]
+      [["record", "rec-1"], ...COLLECTIONS, STATS]
     );
   });
 
-  it("invalidates the collections alone when the args name no id", () => {
-    expect(invalidationsFor(action("create_record", { name: "Foo" }))).toEqual(COLLECTIONS);
-    expect(invalidationsFor(action("create_entity", { entity_type: "tag" }))).toEqual(COLLECTIONS);
+  it("invalidates the collections and the stats for a create, which names no id", () => {
+    expect(invalidationsFor(action("create_record", { name: "Foo" }))).toEqual([
+      ...COLLECTIONS,
+      STATS,
+    ]);
+    expect(
+      invalidationsFor(action("create_entity", { entity_type: "tag", name: "Noir" }))
+    ).toEqual([...COLLECTIONS, STATS]);
+  });
+
+  it("leaves the stats alone for a write that moves no count", () => {
     expect(invalidationsFor(action("update_actor", { id: 7 }))).toEqual(COLLECTIONS);
   });
 
-  it("covers every write tool", () => {
-    for (const tool of WRITE_TOOLS.keys()) {
-      expect(invalidationsFor(action(tool, {}))).toEqual(COLLECTIONS);
-    }
+  it("invalidates the liked or watched record and the stats for a record interaction", () => {
+    expect(
+      invalidationsFor(
+        action("record_interaction", { entity_type: "record", interaction: "watch", id: "rec-1" })
+      )
+    ).toEqual([["record", "rec-1"], STATS]);
+  });
+
+  it("invalidates the clicked entity and the stats for an entity click", () => {
+    expect(
+      invalidationsFor(
+        action("record_interaction", { entity_type: "actor", interaction: "click", id: "a-1" })
+      )
+    ).toEqual([["entity", "actor", "a-1"], STATS]);
+  });
+
+  it("invalidates nothing for manage_user, since no page shows an account", () => {
+    expect(
+      invalidationsFor(
+        action("manage_user", { action: "set_groups", id: "sub-1", groups: ["admin"] })
+      )
+    ).toEqual([]);
+    expect(
+      invalidationsFor(action("manage_user", { action: "update", id: "sub-1", name: "Kim" }))
+    ).toEqual([]);
+  });
+
+  it("has an entry for every halo-mcp write tool, and nothing else", () => {
+    expect([...WRITE_TOOLS.keys()].sort()).toEqual(HALO_MCP_WRITE_TOOLS);
   });
 });
 
@@ -174,7 +241,7 @@ describe("ChatWriteTracker", () => {
 
     setTurns([writeTurn("turn-1")]);
 
-    expect(invalidatedKeys()).toEqual([["record", "rec-1"], ...COLLECTIONS]);
+    expect(invalidatedKeys()).toEqual([["record", "rec-1"], ...COLLECTIONS, STATS]);
   });
 
   it("does not invalidate again for the same turn", () => {

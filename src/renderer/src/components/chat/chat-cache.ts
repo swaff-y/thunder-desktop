@@ -9,7 +9,7 @@ import type { ChatAction } from "@swaff-y/thunder-core";
 /**
  * Prefixes, not exact keys, so `["records", apiPath, id]` and
  * `["category", apiPath, filter, gender, nationality]` both match without the renderer
- * guessing which list is on screen. Every write gets all four: a rename shows
+ * guessing which list is on screen. Every catalogue write gets all four: a rename shows
  * in each of them, an association change moves a record between entity lists,
  * and Halo's `array_check_and_create` manufactures entities from a record
  * patch, so even a record write can add rows to an entity list.
@@ -20,6 +20,12 @@ const COLLECTION_KEYS: readonly QueryKey[] = [
   ["randomRecords"],
   ["userRecords"],
 ];
+
+/** Every `["record", id]` page. */
+const ALL_RECORDS: readonly QueryKey[] = [["record"]];
+
+/** Every `["stats", …]` query: top, trending, platform, summary, timeline, ctr. */
+const STATS: readonly QueryKey[] = [["stats"]];
 
 type ToolArgs = Record<string, unknown>;
 /** The keys of the things a write changed, read from that tool's halo-mcp args. */
@@ -61,31 +67,53 @@ function noSubject(): QueryKey[] {
   return [];
 }
 
+/** What one halo-mcp write invalidates: its subjects, then fixed prefixes. */
+interface WriteEffect {
+  subjects: SubjectResolver;
+  prefixes: readonly QueryKey[];
+}
+
+function write(subjects: SubjectResolver, ...prefixes: (readonly QueryKey[])[]): WriteEffect {
+  return { subjects, prefixes: prefixes.flat() };
+}
+
 /**
  * The halo-mcp tools that change something, each with the args
- * (`halo-mcp/lib/halo_mcp/tools/<tool>.rb`) that name what it changed. This is
- * halo-mcp's vocabulary held on this side of the wire, so it drifts the day
- * halo-mcp adds a tool or renames an arg — the same failure mode as
- * `LIST_TOOLS` (TD-078). A write missing from here leaves the page showing
- * what it showed before the turn.
+ * (`halo-mcp/lib/halo_mcp/tools/<tool>.rb`) that name what it changed and the
+ * prefixes it moves. This is halo-mcp's vocabulary held on this side of the
+ * wire, so it drifts the day halo-mcp adds a tool or renames an arg — the same
+ * failure mode as `LIST_TOOLS` (TD-078). A write missing from here leaves the
+ * page showing what it showed before the turn.
+ *
+ * `STATS` goes on every write that can add or delete a record or an entity:
+ * the stats tables list entities by name, a new one can rank with a count of
+ * 0, and a deleted one's name goes null.
  */
-export const WRITE_TOOLS: ReadonlyMap<string, SubjectResolver> = new Map([
-  ["update_record", idOf("record")],
-  ["reprocess_record", idOf("record")],
-  ["request_upload_url", typedId],
-  ["request_image_slot_upload_url", idOf("record")],
-  ["bulk_update_records", recordIds],
-  ["create_record", noSubject],
-  ["update_actor", idOf("actor")],
-  ["create_entity", noSubject],
-  ["delete_item", typedId],
-  ["unassociate_entity", typedId],
+export const WRITE_TOOLS: ReadonlyMap<string, WriteEffect> = new Map([
+  // Halo's `array_check_and_create` manufactures entities from a record patch.
+  ["update_record", write(idOf("record"), COLLECTION_KEYS, STATS)],
+  ["reprocess_record", write(idOf("record"), COLLECTION_KEYS)],
+  ["request_upload_url", write(typedId, COLLECTION_KEYS)],
+  ["request_image_slot_upload_url", write(idOf("record"), COLLECTION_KEYS)],
+  // The same `array_check_and_create`, once per record.
+  ["bulk_update_records", write(recordIds, COLLECTION_KEYS, STATS)],
+  ["create_record", write(noSubject, COLLECTION_KEYS, STATS)],
+  ["update_actor", write(idOf("actor"), COLLECTION_KEYS)],
+  ["create_entity", write(noSubject, COLLECTION_KEYS, STATS)],
+  ["delete_item", write(typedId, COLLECTION_KEYS, STATS)],
+  // Strips the entity from every record that held it, so any open record page.
+  ["unassociate_entity", write(typedId, COLLECTION_KEYS, ALL_RECORDS)],
+  // Adds one to a like, watch or click counter, which every stats query is
+  // built from. No list renders a counter, so the collections stay.
+  ["record_interaction", write(typedId, STATS)],
+  // Changes a Cognito account. Nothing in this app shows an account.
+  ["manage_user", write(noSubject)],
 ]);
 
 /** The keys a settled turn should invalidate. A read turn invalidates nothing. */
 export function invalidationsFor(action: ChatAction | undefined): QueryKey[] {
   if (!action?.tool) return [];
-  const resolveSubjects = WRITE_TOOLS.get(action.tool);
-  if (!resolveSubjects) return [];
-  return [...resolveSubjects(action.args ?? {}), ...COLLECTION_KEYS];
+  const effect = WRITE_TOOLS.get(action.tool);
+  if (!effect) return [];
+  return [...effect.subjects(action.args ?? {}), ...effect.prefixes];
 }

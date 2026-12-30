@@ -1,4 +1,5 @@
 import type { ListRow } from "@swaff-y/thunder-core";
+import SignedImage from "../shared/SignedImage";
 import { useActionImages } from "./useActionImages";
 
 /**
@@ -6,14 +7,13 @@ import { useActionImages } from "./useActionImages";
  * every other picture in the chat, so a restored transcript shows live
  * images rather than the presigned URLs the action never carried.
  */
-export default function ActionRowImage({ row }: { row: ListRow }): React.JSX.Element | null {
+export default function ActionRowImage({ row }: { row: ListRow }): React.JSX.Element {
   const { slides } = useActionImages(row.image);
   const url = slides.find((slide) => slide.url !== undefined)?.url;
-  if (url === undefined) return null;
 
   return (
     <>
-      <img className="card-list-thumb" src={url} alt="" />
+      <SignedImage className="card-list-thumb" src={url} alt="" fallback={null} />
       <style>{`
         .card-list-thumb {
           height: 100%;

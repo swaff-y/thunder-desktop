@@ -13,6 +13,7 @@ import FilterBar from "../components/shared/FilterBar";
 import GenderFilter from "../components/shared/GenderFilter";
 import NationalityFilter from "../components/shared/NationalityFilter";
 import NationalityFlag from "../components/shared/NationalityFlag";
+import SignedImage from "../components/shared/SignedImage";
 import LoadMore from "../components/shared/LoadMore";
 import LoadingSpinner from "../components/shared/LoadingSpinner";
 import ErrorState from "../components/shared/ErrorState";
@@ -178,8 +179,14 @@ export default function CategoryList() {
                     }}
                   >
                     <div className="dlc-image">
+                      {/* No processed slot says Processing; a processed one whose
+                          signed url has expired says No Image (TD-151). */}
                       {thumbnail ? (
-                        <img src={thumbnail} alt={item.name} />
+                        <SignedImage
+                          src={thumbnail}
+                          alt={item.name}
+                          fallback={<div className="dlc-placeholder">No Image</div>}
+                        />
                       ) : (
                         <div className="dlc-placeholder">Processing...</div>
                       )}

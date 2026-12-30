@@ -21,8 +21,9 @@ vi.mock("../../../api/halo", () => ({
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
 
+const useActionImages = vi.fn();
 vi.mock("../useActionImages", () => ({
-  useActionImages: () => ({ slides: [], isLoading: false, isError: false }),
+  useActionImages: () => useActionImages(),
 }));
 
 const TOM: UploadTarget = { entityType: "actor", id: "f93d", name: "Tom Hardy" };
@@ -74,6 +75,7 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
+  useActionImages.mockReturnValue({ slides: [], isLoading: false, isError: false });
   Object.defineProperty(window, "thunder", {
     configurable: true,
     value: { chat: { mintUpload } },
@@ -215,6 +217,47 @@ describe("ActionCardUpload", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(mintUpload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ActionCardUpload once the upload is done", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function upload(): Promise<void> {
+    vi.useFakeTimers();
+    useActionImages.mockReturnValue({
+      slides: [{ url: "https://halo.test/f93d_0.jpg", imageKey: "f93d_0" }],
+      isLoading: false,
+      isError: false,
+    });
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
+    putUpload.mockResolvedValue(undefined);
+    renderCard(uploadAction(TOM, subject("processing")));
+
+    await drop(jpeg());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MIN_MS);
+    });
+  }
+
+  it("shows the new picture", async () => {
+    await upload();
+
+    expect(screen.getByRole("img", { name: "Tom Hardy, newly uploaded" })).toHaveAttribute(
+      "src",
+      "https://halo.test/f93d_0.jpg"
+    );
+  });
+
+  it("keeps only the status line when the picture's url has expired", async () => {
+    await upload();
+
+    fireEvent.error(screen.getByRole("img", { name: "Tom Hardy, newly uploaded" }));
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("Uploaded. Tom Hardy has a new image.")).toBeInTheDocument();
   });
 });
 

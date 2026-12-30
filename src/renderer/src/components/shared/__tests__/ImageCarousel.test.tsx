@@ -204,6 +204,15 @@ describe("ImageCarousel", () => {
     expect(screen.getByText("Failed")).toBeInTheDocument();
   });
 
+  it("draws a slot in place of a picture whose url has expired", () => {
+    const { container } = render(<ImageCarousel images={IMAGES.slice(0, 1)} />);
+
+    fireEvent.error(container.querySelector("img") as HTMLImageElement);
+
+    expect(container.querySelector("img")).not.toBeInTheDocument();
+    expect(screen.getByText("No image")).toBeInTheDocument();
+  });
+
   it("never moves a single image", () => {
     vi.useFakeTimers();
     render(<ImageCarousel images={IMAGES.slice(0, 1)} />);

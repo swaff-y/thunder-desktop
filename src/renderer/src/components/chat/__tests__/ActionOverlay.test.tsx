@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { ChatAction } from "@swaff-y/thunder-core";
@@ -144,6 +144,17 @@ describe("ActionOverlay: a record", () => {
 
     const rail = within(screen.getByRole("list", { name: "Image slots" }));
     expect(rail.getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("draws a slot in place of a thumbnail whose url has expired", () => {
+    renderOverlay(recordAction());
+
+    const rail = screen.getByRole("list", { name: "Image slots" });
+    const firstThumb = within(rail).getAllByRole("button")[0];
+    fireEvent.error(firstThumb.querySelector("img") as HTMLImageElement);
+
+    expect(firstThumb.querySelector("img")).not.toBeInTheDocument();
+    expect(within(firstThumb).getByText("No image")).toBeInTheDocument();
   });
 
   it("moves the carousel to the slot whose thumbnail was clicked", async () => {

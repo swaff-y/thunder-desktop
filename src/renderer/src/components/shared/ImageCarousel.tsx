@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState, type ReactNode } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import SignedImage from "./SignedImage";
 import {
   initialTrack,
   shownIndex,
@@ -54,11 +55,17 @@ function slideKey(image: CarouselImage, index: number): string {
   return image.imageKey ?? image.url ?? `slide-${index}`;
 }
 
-function SlideContent({ image }: { image: CarouselImage }): React.JSX.Element {
-  if (!image.url) {
-    return <span className="carousel-image carousel-slot">{image.label ?? "No image"}</span>;
-  }
-  return <img src={image.url} alt="" className="carousel-image" draggable={false} />;
+/** A slot with no url, or one whose signed url has expired (TD-151), shows its label. */
+function SlideContent({ image }: { image: CarouselImage }): React.ReactNode {
+  return (
+    <SignedImage
+      src={image.url}
+      alt=""
+      className="carousel-image"
+      draggable={false}
+      fallback={<span className="carousel-image carousel-slot">{image.label ?? "No image"}</span>}
+    />
+  );
 }
 
 function Slide({

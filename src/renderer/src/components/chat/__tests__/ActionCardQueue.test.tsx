@@ -8,12 +8,13 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ChatAction, QueueItem } from "@swaff-y/thunder-core";
 import ActionCardQueue from "../ActionCardQueue";
 import type { ContentRecord } from "../../../types";
+import type { CarouselImage } from "../../shared/ImageCarousel";
 import { actorRef } from "../../../types/__tests__/fixtures";
 import { queueAction, singleAction } from "./fixtures";
 
@@ -37,8 +38,9 @@ vi.mock("../../../hooks/useCart", () => ({
   }),
 }));
 
+let slides: CarouselImage[] = [];
 vi.mock("../useActionImages", () => ({
-  useActionImages: () => ({ slides: [], isLoading: false, isError: false }),
+  useActionImages: () => ({ slides, isLoading: false, isError: false }),
 }));
 
 const useRecord = vi.fn();
@@ -83,6 +85,7 @@ function button(): HTMLElement {
 }
 
 beforeEach(() => {
+  slides = [];
   writes.length = 0;
   add.mockClear();
   clear.mockClear();
@@ -122,6 +125,27 @@ describe("ActionCardQueue", () => {
     expect(screen.getByText("Re-read name")).toBeTruthy();
     // Name and id, both the id — the row has nothing else to show.
     expect(screen.getAllByText("rec-2")).toHaveLength(2);
+  });
+
+  it("draws each row's thumbnail", () => {
+    slides = [{ url: "https://halo.test/rec_0.jpg", imageKey: "rec_0" }];
+    renderCard(queueAction(ITEMS));
+
+    expect(screen.getAllByRole("listitem")[0].querySelector("img")).toHaveAttribute(
+      "src",
+      "https://halo.test/rec_0.jpg"
+    );
+  });
+
+  it("leaves a row's image slot empty when its thumbnail's url has expired", () => {
+    slides = [{ url: "https://halo.test/rec_0.jpg", imageKey: "rec_0" }];
+    renderCard(queueAction(ITEMS));
+    const row = screen.getAllByRole("listitem")[0];
+
+    fireEvent.error(row.querySelector("img") as HTMLImageElement);
+
+    expect(row.querySelector("img")).not.toBeInTheDocument();
+    expect(within(row).getByText("Nightjar Sessions")).toBeInTheDocument();
   });
 
   it("renders nothing for an action of another kind", () => {

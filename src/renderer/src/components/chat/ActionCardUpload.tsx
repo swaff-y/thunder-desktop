@@ -16,6 +16,7 @@ import {
 } from "@swaff-y/thunder-core";
 import { ActionCard } from "@swaff-y/thunder-core/web";
 import { fetchEntity, putUpload } from "../../api/halo";
+import SignedImage from "../shared/SignedImage";
 import { useActionImages } from "./useActionImages";
 
 /**
@@ -306,14 +307,13 @@ function UploadCardBody({ card }: { card: UploadCard }): React.JSX.Element {
 
         {state.phase === "done" && (
           <>
-            {imageUrl !== undefined && (
-              <img
-                key={state.imageCacheKey ?? imageUrl}
-                className="card-upload-image"
-                src={imageUrl}
-                alt={`${subjectFor(target)}, newly uploaded`}
-              />
-            )}
+            <SignedImage
+              key={state.imageCacheKey ?? imageUrl}
+              className="card-upload-image"
+              src={imageUrl}
+              alt={`${subjectFor(target)}, newly uploaded`}
+              fallback={null}
+            />
             <p className="card-upload-status" role="status">
               Uploaded. {subjectFor(target)} has a new image.
             </p>

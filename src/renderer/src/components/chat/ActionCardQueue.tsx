@@ -12,6 +12,7 @@ import { useCart } from "../../hooks/useCart";
 import { useRecord } from "../../hooks/useRecord";
 import type { ContentRecord } from "../../types";
 import { ActionCard } from "@swaff-y/thunder-core/web";
+import SignedImage from "../shared/SignedImage";
 import { useActionImages } from "./useActionImages";
 
 const CAPTION = "Queueing these replaces whatever is in your watch queue.";
@@ -51,7 +52,7 @@ function QueueRow({ item }: { item: QueueItem }): React.JSX.Element {
   return (
     <li className="card-queue-row">
       <span className="card-queue-image" aria-hidden="true">
-        {url !== undefined && <img className="card-queue-thumb" src={url} alt="" />}
+        <SignedImage className="card-queue-thumb" src={url} alt="" fallback={null} />
       </span>
       <span className="card-queue-body">
         <span className="card-queue-name">{item.name ?? record.data?.name ?? item.id}</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -236,6 +236,18 @@ describe("CategoryList webscenes", () => {
 
     const image = await screen.findByRole("img", { name: "Harbour Chase" });
     expect(image).toHaveAttribute("src", "https://halo.test/chase.jpg");
+  });
+
+  it("shows a placeholder in place of a thumbnail whose url has expired", async () => {
+    fetchCategoryItems.mockResolvedValue(
+      page([webscene([{ url: "https://halo.test/chase.jpg", status: "processed" }])])
+    );
+    renderCategory("webscenes");
+
+    fireEvent.error(await screen.findByRole("img", { name: "Harbour Chase" }));
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("No Image")).toBeInTheDocument();
   });
 
   it("shows the placeholder when no slot is processed", async () => {

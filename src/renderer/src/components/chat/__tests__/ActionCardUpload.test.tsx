@@ -9,6 +9,7 @@ import {
   type UploadTarget,
 } from "@swaff-y/thunder-core";
 import ActionCardUpload from "../ActionCardUpload";
+import type { CarouselImage } from "../../shared/ImageCarousel";
 import { uploadAction } from "./fixtures";
 
 const mintUpload = vi.fn();
@@ -21,8 +22,9 @@ vi.mock("../../../api/halo", () => ({
   fetchEntity: (...args: unknown[]) => fetchEntity(...args),
 }));
 
+let slides: CarouselImage[] = [];
 vi.mock("../useActionImages", () => ({
-  useActionImages: () => ({ slides: [], isLoading: false, isError: false }),
+  useActionImages: () => ({ slides, isLoading: false, isError: false }),
 }));
 
 const TOM: UploadTarget = { entityType: "actor", id: "f93d", name: "Tom Hardy" };
@@ -74,6 +76,7 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
+  slides = [];
   Object.defineProperty(window, "thunder", {
     configurable: true,
     value: { chat: { mintUpload } },
@@ -224,6 +227,43 @@ describe("ActionCardUpload", () => {
  * cannot ever work. The pre-flight `GET` is the only non-destructive way to
  * know, and every path to the network goes through it.
  */
+describe("ActionCardUpload once the upload is done", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function upload(): Promise<void> {
+    vi.useFakeTimers();
+    slides = [{ url: "https://halo.test/f93d_0.jpg", imageKey: "f93d_0" }];
+    mintUpload.mockResolvedValue({ ok: true, uploadUrl: "https://s3.test/put" });
+    putUpload.mockResolvedValue(undefined);
+    renderCard(uploadAction(TOM, subject("processing")));
+
+    await drop(jpeg());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PROCESSING_POLL_MIN_MS);
+    });
+  }
+
+  it("shows the new picture", async () => {
+    await upload();
+
+    expect(screen.getByRole("img", { name: "Tom Hardy, newly uploaded" })).toHaveAttribute(
+      "src",
+      "https://halo.test/f93d_0.jpg"
+    );
+  });
+
+  it("keeps only the status line when the picture's url has expired", async () => {
+    await upload();
+
+    fireEvent.error(screen.getByRole("img", { name: "Tom Hardy, newly uploaded" }));
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("Uploaded. Tom Hardy has a new image.")).toBeInTheDocument();
+  });
+});
+
 describe("ActionCardUpload against a processing subject", () => {
   afterEach(() => {
     vi.useRealTimers();

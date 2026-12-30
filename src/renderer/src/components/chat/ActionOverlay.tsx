@@ -5,6 +5,7 @@ import { toListCard, toSingleCard } from "@swaff-y/thunder-core";
 import { ActionCard } from "@swaff-y/thunder-core/web";
 import { listCaption, singleCaption } from "./card-frame";
 import ImageCarousel from "../shared/ImageCarousel";
+import SignedImage from "../shared/SignedImage";
 import ActionRowImage from "./ActionRowImage";
 import { APP_ROUTES } from "./entity-routes";
 import { PILL_BUTTON } from "./pill-button";
@@ -145,13 +146,15 @@ function OverlaySingle({ card }: { card: SingleCard }): React.JSX.Element {
                     aria-current={i === current}
                     onClick={() => setSlide(i)}
                   >
-                    {image.url === undefined ? (
-                      <span className="action-overlay-thumb-slot">
-                        {image.label ?? "No image"}
-                      </span>
-                    ) : (
-                      <img src={image.url} alt="" />
-                    )}
+                    <SignedImage
+                      src={image.url}
+                      alt=""
+                      fallback={
+                        <span className="action-overlay-thumb-slot">
+                          {image.label ?? "No image"}
+                        </span>
+                      }
+                    />
                     <span className="visually-hidden">
                       Image {i + 1} of {slides.length}
                     </span>

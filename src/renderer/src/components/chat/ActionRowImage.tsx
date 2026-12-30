@@ -1,4 +1,5 @@
 import type { ListRow } from "@swaff-y/thunder-core";
+import SignedImage from "../shared/SignedImage";
 import { useActionImages } from "./useActionImages";
 
 /**
@@ -11,9 +12,10 @@ export default function ActionRowImage({ row }: { row: ListRow }): React.JSX.Ele
   const url = slides.find((slide) => slide.url !== undefined)?.url;
   if (url === undefined) return null;
 
+  // The url is signed, so a row left open past its expiry leaves the slot empty (TD-151).
   return (
     <>
-      <img className="card-list-thumb" src={url} alt="" />
+      <SignedImage className="card-list-thumb" src={url} alt="" fallback={null} />
       <style>{`
         .card-list-thumb {
           height: 100%;

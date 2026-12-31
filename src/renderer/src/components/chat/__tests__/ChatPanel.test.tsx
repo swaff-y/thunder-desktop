@@ -904,6 +904,59 @@ describe("ChatPanel record update", () => {
     expect(within(recordForm()).getByLabelText("Name")).toHaveValue("");
   });
 
+  it("takes the Record Update pill away while the form is open and brings it back after", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+    expect(screen.queryByRole("button", { name: "Record Update" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(screen.getByRole("button", { name: "Record Update" })).toBeInTheDocument();
+  });
+
+  it("puts focus on the Record Update pill after Back while a turn is running", async () => {
+    const user = userEvent.setup();
+    const pending = deferredAnswer();
+    renderPanel(vi.fn(() => pending.promise));
+
+    await user.type(composer(), "who is popular?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await openForm(user);
+    await user.click(screen.getByRole("button", { name: "Back to Chat" }));
+
+    expect(composer()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Record Update" })).toHaveFocus();
+  });
+
+  it("puts focus on the Record Update pill after Submit while a turn is running", async () => {
+    const user = userEvent.setup();
+    const pending = deferredAnswer();
+    renderPanel(vi.fn(() => pending.promise));
+
+    await user.type(composer(), "who is popular?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await openForm(user);
+    await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+    await user.click(within(recordForm()).getByRole("button", { name: "Submit" }));
+
+    expect(composer()).toHaveValue("Name:\nAlien");
+    expect(screen.getByRole("button", { name: "Record Update" })).toHaveFocus();
+  });
+
+  it("leaves the form by keyboard alone and lands in the composer", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    await openForm(user);
+    expect(within(recordForm()).getByLabelText("Record ID")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Back to Chat" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(composer()).toHaveFocus();
+  });
+
   it("goes from the composer to a filled draft with the keyboard alone", async () => {
     const user = userEvent.setup();
     const send = vi.fn(async () => answer("unused"));

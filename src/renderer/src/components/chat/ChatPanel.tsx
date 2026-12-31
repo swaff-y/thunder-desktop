@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "react-bootstrap";
 import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-core";
-import { formatUsageSummary, useChat, type ChatTurn } from "@swaff-y/thunder-core";
-import { ActionCardChart, ActionCardWebImages, ChatError, ChatMarkdown } from "@swaff-y/thunder-core/web";
+import {
+  EMPTY_RECORD_UPDATE,
+  formatUsageSummary,
+  useChat,
+  type ChatTurn,
+  type RecordUpdateFields,
+} from "@swaff-y/thunder-core";
+import {
+  ActionCardChart,
+  ActionCardWebImages,
+  ChatError,
+  ChatMarkdown,
+  RecordUpdateForm,
+} from "@swaff-y/thunder-core/web";
 import { reauthenticate } from "../../api/auth";
 import ActionOverlay from "./ActionOverlay";
 import ActionCardList from "./ActionCardList";
@@ -11,8 +23,6 @@ import ActionCardRecord from "./ActionCardRecord";
 import ActionCardUpload from "./ActionCardUpload";
 import ActionRowImage from "./ActionRowImage";
 import { PILL_BUTTON } from "./pill-button";
-import RecordUpdateForm from "./RecordUpdateForm";
-import { EMPTY_RECORD_UPDATE, formatRecordUpdate, type RecordUpdateFields } from "./record-update";
 import type { ListRow } from "@swaff-y/thunder-core";
 
 function openLink(url: string): void {
@@ -244,7 +254,8 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
   const transcriptRef = useRef<HTMLOListElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const caretToEndRef = useRef(true);
-  const focusComposerRef = useRef(false);
+  const pillRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef(false);
 
   const isPending = status.state !== "idle";
   const lastAnswer = turns.at(-1)?.answer;
@@ -280,16 +291,17 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     composer?.setSelectionRange(composer.value.length, composer.value.length);
   }, [draft]);
 
-  // The composer unmounts while the record-update form stands in for it, so
-  // the keyboard is handed back, caret after the draft, once it is drawn
-  // again — but only when the user left the form for it, not when Clear
-  // closed it under them.
+  // Leaving the form unmounts the button that held the focus. Clear closes it
+  // too, but keeps its own focus. A disabled composer cannot take focus, so
+  // during a running turn the pill gets it.
   useEffect(() => {
-    if (isFormOpen || !focusComposerRef.current) return;
-    focusComposerRef.current = false;
+    if (isFormOpen || !returnFocusRef.current) return;
+    returnFocusRef.current = false;
     const composer = composerRef.current;
-    composer?.focus();
-    composer?.setSelectionRange(composer.value.length, composer.value.length);
+    if (composer === null) return;
+    composer.setSelectionRange(composer.value.length, composer.value.length);
+    if (composer.disabled) pillRef.current?.focus();
+    else composer.focus();
   }, [isFormOpen]);
 
   function writeDraft(text: string): void {
@@ -368,20 +380,22 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     clear();
   }
 
-  // Back to Chat keeps what is half filled; only Submit and Clear empty it.
-  function handleToggleForm(): void {
-    focusComposerRef.current = isFormOpen;
-    setIsFormOpen(!isFormOpen);
+  function handleOpenForm(): void {
+    setIsFormOpen(true);
   }
 
-  // TD-131: the composed block replaces the draft and is not sent. The
-  // composer comes back with the caret at its end, as it does on Back to Chat.
-  function handleRecordUpdateSubmit(): void {
-    setRecall(null);
-    writeDraft(formatRecordUpdate(recordUpdate));
-    setRecordUpdate(EMPTY_RECORD_UPDATE);
-    focusComposerRef.current = true;
+  // Back to Chat keeps what is half filled; only Submit and Clear empty it.
+  function handleLeaveForm(): void {
+    returnFocusRef.current = true;
     setIsFormOpen(false);
+  }
+
+  // TD-131: the composed block replaces the draft and is not sent.
+  function handleRecordUpdateSubmit(text: string): void {
+    setRecall(null);
+    writeDraft(text);
+    setRecordUpdate(EMPTY_RECORD_UPDATE);
+    handleLeaveForm();
   }
 
   function handleRetry(turn: ChatTurn): void {
@@ -458,9 +472,11 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
       <p className="chat-usage">{usageSummary}</p>
 
       <div className="chat-record-toggle" inert={covered}>
-        <button type="button" className={PILL_BUTTON} onClick={handleToggleForm}>
-          {isFormOpen ? "Back to Chat" : "Record Update"}
-        </button>
+        {!isFormOpen && (
+          <button type="button" className={PILL_BUTTON} ref={pillRef} onClick={handleOpenForm}>
+            Record Update
+          </button>
+        )}
       </div>
 
       {isFormOpen ? (
@@ -468,6 +484,7 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           fields={recordUpdate}
           onChange={setRecordUpdate}
           onSubmit={handleRecordUpdateSubmit}
+          onBack={handleLeaveForm}
           inert={covered}
         />
       ) : (
@@ -667,8 +684,11 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
           display: flex;
           padding: var(--space-sm) var(--space-md) 0;
         }
-        /* The rule above the composer is the toggle's, so it stays put when
-           the record-update form takes the composer's place. */
+        /* Empty while the form is open, when only its rule is wanted: the
+           form brings its own padding. */
+        .chat-record-toggle:empty {
+          padding: 0;
+        }
         .chat-composer {
           align-items: flex-end;
           display: flex;

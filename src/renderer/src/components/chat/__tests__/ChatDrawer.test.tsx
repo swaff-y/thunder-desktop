@@ -276,6 +276,20 @@ describe("ChatDrawer: the expand overlay", () => {
     }
   });
 
+  it("puts an open Record Update form out of reach while it is open", async () => {
+    const user = userEvent.setup();
+    renderDrawer(vi.fn(async () => answer("here they are", ROWS)));
+    await user.click(trigger());
+    await user.type(composer(), "show me records");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await user.click(screen.getByRole("button", { name: "Record Update" }));
+    const form = screen.getByRole("form", { name: "Record update" });
+    await user.click(await screen.findByRole("button", { name: "Expand" }));
+
+    expect(form).toBeInTheDocument();
+    expect(form).toHaveAttribute("inert");
+  });
+
   it("closes the overlay on Escape and leaves the drawer open, then closes the drawer", async () => {
     const user = userEvent.setup();
     await openExpanded(user);

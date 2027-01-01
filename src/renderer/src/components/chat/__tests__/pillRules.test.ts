@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 // TD-146: the chat pill button is thunder-core's .action-button, applied
 // through PILL_BUTTON. A component that writes the pill rules out again
 // (radius-xl, the border token and caption text in one rule) drifts from it
-// and loses its focus ring; one that names .action-button itself skips the
-// muted text that keeps the caption readable in Light.
+// and loses its focus ring; one that names .action-button itself misses any
+// change made to PILL_BUTTON.
 const SOURCES = import.meta.glob<string>(['../**/*.tsx', '!../**/__tests__/**'], {
   query: '?raw',
   import: 'default',

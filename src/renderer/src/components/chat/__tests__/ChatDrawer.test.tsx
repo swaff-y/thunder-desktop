@@ -82,10 +82,7 @@ describe("ChatDrawer", () => {
     await user.click(trigger());
 
     for (const name of ["Widen", "Close", "Clear", "Record Update"]) {
-      expect(screen.getByRole("button", { name })).toHaveClass(
-        "action-button",
-        "action-button--muted",
-      );
+      expect(screen.getByRole("button", { name })).toHaveClass("action-button");
     }
   });
 

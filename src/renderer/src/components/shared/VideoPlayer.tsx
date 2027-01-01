@@ -1,6 +1,6 @@
-import { useRef, useCallback, useImperativeHandle, useEffect, type Ref } from "react";
+import { useRef, useCallback, useImperativeHandle, useEffect, useState, type Ref } from "react";
 import { useLeasedVideoSource } from "../../hooks/useLeasedVideoSource";
-import { playbackPositions } from "../../api/playbackPositions";
+import { openPlaybackPositions } from "../../api/playbackPositions";
 import ErrorState from "./ErrorState";
 
 export interface VideoPlayerHandle {
@@ -42,11 +42,8 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
   const firedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const { failed, retry, stop, frameRef } = useLeasedVideoSource(
-    videoRef,
-    recordId,
-    resumable ? playbackPositions : undefined
-  );
+  const [positions] = useState(() => (resumable ? openPlaybackPositions() : undefined));
+  const { failed, retry, stop, frameRef } = useLeasedVideoSource(videoRef, recordId, positions);
 
   const handlePlay = useCallback(() => {
     if (!firedRef.current && onFirstPlay) {

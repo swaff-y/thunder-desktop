@@ -4,6 +4,8 @@ import {
   type PlaybackPositionStore,
 } from "@swaff-y/thunder-core/headless";
 
+export type PlaybackPositions = Pick<PlaybackPositionStore, "save" | "resumeAt">;
+
 /**
  * The user whose positions this device holds. Kept in storage and not only in
  * memory because every window shares it: a sign-out in one must stop a player
@@ -31,7 +33,22 @@ const storage: ChatStorage = {
 const store = createPlaybackPositionStore(storage);
 
 /** One store for the app: it runs its calls in order, so none is lost. */
-export const playbackPositions: Pick<PlaybackPositionStore, "save" | "resumeAt"> = store;
+export const playbackPositions: PlaybackPositions = store;
+
+/**
+ * The positions for one player, bound to the user signed in as it opens. A
+ * refresh can sign its window in as another user while it stays mounted, and
+ * what it plays is not theirs.
+ */
+export function openPlaybackPositions(): PlaybackPositions {
+  const openedBy = viewer;
+  return {
+    resumeAt: (recordId) => playbackPositions.resumeAt(recordId),
+    save: async (recordId, at) => {
+      if (viewer === openedBy) await playbackPositions.save(recordId, at);
+    },
+  };
+}
 
 /** Call when a user is signed in. Positions another user left are erased. */
 export function startPlaybackHistory(userId: string): void {

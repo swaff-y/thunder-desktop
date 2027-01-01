@@ -204,6 +204,16 @@ describe("VideoPlayer resuming", () => {
     expect(await savedAt()).toBe(200);
   });
 
+  it("saves nothing for a user who signed in while it was open", async () => {
+    const { video, state, view } = mount();
+    await loaded(video);
+    state.time = 200;
+    startPlaybackHistory("user-2");
+    fire(video, "pause");
+    view.unmount();
+    expect(await savedAt()).toBeNull();
+  });
+
   it("starts a video watched to the end from the beginning", async () => {
     await playbackPositions.save("rec-1", { position: 300, duration: DURATION });
     const { video, state } = mount();

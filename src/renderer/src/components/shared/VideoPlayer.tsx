@@ -1,5 +1,6 @@
 import { useRef, useCallback, useImperativeHandle, useEffect, type Ref } from "react";
 import { useLeasedVideoSource } from "../../hooks/useLeasedVideoSource";
+import { playbackPositions } from "../../api/playbackPositions";
 import ErrorState from "./ErrorState";
 
 export interface VideoPlayerHandle {
@@ -20,6 +21,12 @@ interface VideoPlayerProps {
   muted?: boolean;
   /** Off for a glanceable grid cell, on everywhere a scrubber makes sense. */
   controls?: boolean;
+  /**
+   * Start at the position saved on this device for the record, and save it as
+   * the viewer watches, pauses, leaves or quits. Off for a glanceable cell:
+   * MultiWatch grids four players that would each overwrite the other's place.
+   */
+  resumable?: boolean;
   ref?: Ref<VideoPlayerHandle>;
 }
 
@@ -30,11 +37,16 @@ export default function VideoPlayer({
   onFirstPlay,
   muted = false,
   controls = true,
+  resumable = false,
   ref,
 }: VideoPlayerProps) {
   const firedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const { failed, retry, stop, frameRef } = useLeasedVideoSource(videoRef, recordId);
+  const { failed, retry, stop, frameRef } = useLeasedVideoSource(
+    videoRef,
+    recordId,
+    resumable ? playbackPositions : undefined
+  );
 
   const handlePlay = useCallback(() => {
     if (!firedRef.current && onFirstPlay) {

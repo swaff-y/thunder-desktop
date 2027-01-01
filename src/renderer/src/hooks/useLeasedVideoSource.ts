@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { initialLeasedSource, nextLeasedSource, type LeasedSourceEvent } from "./leasedVideoSource";
+import type { PlaybackPositionStore } from "@swaff-y/thunder-core/headless";
+import {
+  initialLeasedSource,
+  initialResumingSource,
+  nextLeasedSource,
+  type LeasedSourceEvent,
+} from "./leasedVideoSource";
 import { useMediaLease } from "./useMediaLease";
 
 // TD-046: a `<video>` whose fetch stalls never retries on its own. Once a
@@ -12,6 +18,9 @@ const STALL_TIMEOUT_MS = 5000;
 const STALL_MAX_RETRIES = 5;
 // A load that never settles must not leave the held frame over the controls.
 export const FRAME_HOLD_MAX_MS = 3000;
+// Playback reports its position several times a second; a save rewrites the
+// whole saved list.
+export const POSITION_SAVE_INTERVAL_MS = 5000;
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -33,10 +42,15 @@ export type LeasedVideoSource = {
  *
  * The lifecycle and swap policy live in `nextLeasedSource`; this hook feeds it
  * the element's events and carries out the commands it returns.
+ *
+ * With `positions`, the first load starts at the position saved for
+ * `recordId`, and the position is saved while playing, on pause, on
+ * `pagehide` and before every teardown. Without it nothing is read or saved.
  */
 export function useLeasedVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
-  recordId: string
+  recordId: string,
+  positions?: PlaybackPositionStore
 ): LeasedVideoSource {
   const { data: lease, isError, isEnabled, refetch } = useMediaLease(recordId);
   const url = lease?.url;
@@ -44,7 +58,8 @@ export function useLeasedVideoSource(
 
   const frameRef = useRef<HTMLCanvasElement | null>(null);
   const frameTimerRef = useRef<Timer | null>(null);
-  const sourceRef = useRef(initialLeasedSource);
+  const startOf = positions ? initialResumingSource : initialLeasedSource;
+  const sourceRef = useRef(startOf);
   const swapTimerRef = useRef<Timer | null>(null);
 
   const dispatch = useCallback(
@@ -102,7 +117,7 @@ export function useLeasedVideoSource(
                 setFaultedSrc(video.getAttribute("src"));
                 break;
               case "teardown":
-                tearDown(video);
+                saveAndTearDown(video, recordId, positions);
                 break;
             }
           }
@@ -111,7 +126,7 @@ export function useLeasedVideoSource(
 
       run(event);
     },
-    [videoRef, refetch]
+    [videoRef, refetch, recordId, positions]
   );
 
   // `src` is set from here and not in JSX: React would write the attribute
@@ -124,6 +139,43 @@ export function useLeasedVideoSource(
   useEffect(() => {
     if (url) urlArrived(url);
   }, [url]);
+
+  const resumeRead = useEffectEvent((time: number | null): void => {
+    dispatch({ type: "resumeRead", time });
+  });
+  useEffect(() => {
+    if (!positions) return;
+    let cancelled = false;
+    void positions.resumeAt(recordId).then((time) => {
+      if (!cancelled) resumeRead(time);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [positions, recordId]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !positions) return;
+
+    let lastSaveAt = -Infinity;
+    const save = (): void => {
+      lastSaveAt = performance.now();
+      savePosition(video, recordId, positions);
+    };
+    const handleTimeUpdate = (): void => {
+      if (performance.now() - lastSaveAt >= POSITION_SAVE_INTERVAL_MS) save();
+    };
+
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("pause", save);
+    window.addEventListener("pagehide", save);
+    return () => {
+      video.removeEventListener("timeupdate", handleTimeUpdate);
+      video.removeEventListener("pause", save);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [videoRef, recordId, positions]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -158,10 +210,10 @@ export function useLeasedVideoSource(
     return () => {
       clearSwapTimer(swapTimerRef);
       releaseFrame(frameRef, frameTimerRef);
-      sourceRef.current = initialLeasedSource;
-      if (video) tearDown(video);
+      sourceRef.current = startOf;
+      if (video) saveAndTearDown(video, recordId, positions);
     };
-  }, [videoRef]);
+  }, [videoRef, recordId, positions, startOf]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -217,6 +269,27 @@ export function useLeasedVideoSource(
     stop,
     frameRef,
   };
+}
+
+function savePosition(
+  video: HTMLVideoElement,
+  recordId: string,
+  positions: PlaybackPositionStore | undefined
+): void {
+  void positions?.save(recordId, { position: video.currentTime, duration: video.duration });
+}
+
+/**
+ * The position is read before the teardown, which resets the element to 0.
+ * Every teardown goes through here so none forgets to save.
+ */
+function saveAndTearDown(
+  video: HTMLVideoElement,
+  recordId: string,
+  positions: PlaybackPositionStore | undefined
+): void {
+  savePosition(video, recordId, positions);
+  tearDown(video);
 }
 
 /**

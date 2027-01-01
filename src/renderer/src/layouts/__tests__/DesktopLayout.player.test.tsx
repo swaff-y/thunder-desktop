@@ -37,7 +37,7 @@ vi.mock("../../pages/Home", () => ({ default: () => <h1>Home page</h1> }));
 
 const { AppRoutes } = await import("../../App");
 
-const NIGHTJAR = { id: "rec-1", name: "Nightjar Sessions", actors: [], tags: [], images: [] };
+const NIGHTJAR: ContentRecord = { id: "rec-1", name: "Nightjar Sessions", actors: [], tags: [], images: [] };
 const FOUND = answer("Here it is", singleAction("get_record", { id: "rec-1" }, NIGHTJAR));
 
 function renderApp(send: ChatSend): void {
@@ -75,9 +75,16 @@ async function openChat(user: UserEvent): Promise<void> {
   await user.click(await screen.findByRole("button", { name: "Ask catalogue" }));
 }
 
+/** Pasted, not typed: a render for each letter times out on a busy machine. */
+async function writeQuestion(user: UserEvent, question: string): Promise<void> {
+  await user.click(composer());
+  await user.paste(question);
+}
+
 async function askForRecord(user: UserEvent): Promise<void> {
   await openChat(user);
-  await user.type(composer(), "find nightjar{Enter}");
+  await writeQuestion(user, "find nightjar");
+  await user.keyboard("{Enter}");
   await screen.findByRole("link", { name: "Open in catalogue" });
 }
 
@@ -94,7 +101,7 @@ describe("the chat on the player", () => {
   beforeEach(() => {
     sessionStorage.clear();
     fetchRecord.mockReset();
-    fetchRecord.mockResolvedValue(NIGHTJAR as ContentRecord);
+    fetchRecord.mockResolvedValue(NIGHTJAR);
     vi.stubGlobal("thunder", { settings: { get: async () => true } });
     return () => vi.unstubAllGlobals();
   });
@@ -135,12 +142,11 @@ describe("the chat on the player", () => {
     await user.keyboard("{Enter}");
 
     expect(drawer()).not.toBeInTheDocument();
-    expect(document.body).not.toHaveFocus();
+    expect(screen.getByText("Player")).toHaveFocus();
 
-    showRecord(NIGHTJAR as ContentRecord);
-    const title = await screen.findByRole("heading", { level: 2, name: "Nightjar Sessions" });
-    expect(document.body).not.toHaveFocus();
-    expect(document.activeElement).toContainElement(title);
+    showRecord(NIGHTJAR);
+    await screen.findByRole("heading", { level: 2, name: "Nightjar Sessions" });
+    expect(screen.getByText("Player")).toHaveFocus();
 
     await user.tab();
     expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
@@ -150,7 +156,7 @@ describe("the chat on the player", () => {
     const user = userEvent.setup();
     renderApp(async () => FOUND);
     await askForRecord(user);
-    await user.type(composer(), "who is in it");
+    await writeQuestion(user, "who is in it");
 
     await openRecordFromCard(user);
     expect(drawer()).not.toBeInTheDocument();
@@ -169,7 +175,8 @@ describe("the chat on the player", () => {
     const send = vi.fn<ChatSend>().mockResolvedValueOnce(FOUND).mockReturnValueOnce(running.promise);
     renderApp(send);
     await askForRecord(user);
-    await user.type(composer(), "who is in it{Enter}");
+    await writeQuestion(user, "who is in it");
+    await user.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
 
     await openRecordFromCard(user);

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { IoLogOutOutline, IoSettingsOutline } from "react-icons/io5";
 import CartDropdown from "../shared/CartDropdown";
-import { useChatEnabled } from "../../hooks/useSettings";
 import SettingsModal, { OPEN_SETTINGS_EVENT } from "./SettingsModal";
 
 interface TopBarProps {
   onLogout: () => void;
-  /** Absent on a page that does not offer the chat. */
+  /** Absent when the chat is not offered: off in Settings, or on the player. */
   onAskCatalogue?: () => void;
 }
 
@@ -14,7 +13,6 @@ const isMac = window.thunder.platform === "darwin";
 
 export default function TopBar({ onLogout, onAskCatalogue }: TopBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const chatEnabled = useChatEnabled();
 
   useEffect(() => {
     function handleOpenSettings(): void {
@@ -27,7 +25,7 @@ export default function TopBar({ onLogout, onAskCatalogue }: TopBarProps) {
   return (
     <header className={`desktop-topbar${isMac ? " desktop-topbar--mac" : ""}`}>
       <div className="topbar-spacer" />
-      {chatEnabled && onAskCatalogue && (
+      {onAskCatalogue && (
         <button type="button" className="topbar-ask" onClick={onAskCatalogue}>
           Ask catalogue
         </button>

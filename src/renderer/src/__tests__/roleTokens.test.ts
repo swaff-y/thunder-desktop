@@ -36,6 +36,10 @@ const SHARED_ROLE_RULE =
   /^\s*\.btn-(primary|cta|danger|success|surface|outline(-primary)?)\b[^;{]*[,{]\s*$/
 const OBSOLETE_VARIANT = /variant="outline-primary"|className="[^"]*\bbtn-cta\b/
 
+// TD-154: a local definition would hide thunder-core's, which is the one
+// mediaContrast.test.ts measures. The optional quote covers inline styles.
+const SHARED_MEDIA_TOKEN = /--color-(on-media-muted|scrim-strong)['"]?\s*:/
+
 describe('role tokens', () => {
   it('leaves no use of the token 3.0.0 removes', () => {
     expect(Object.keys(SCRIPTS).length).toBeGreaterThan(50)
@@ -45,6 +49,10 @@ describe('role tokens', () => {
 
   it('leaves the shared button roles to thunder-core', () => {
     expect(offendingLines(SHARED_ROLE_RULE)).toEqual([])
+  })
+
+  it('leaves the shared media tokens to thunder-core', () => {
+    expect(offendingLines(SHARED_MEDIA_TOKEN)).toEqual([])
   })
 
   it('names the shared roles by variant rather than className', () => {

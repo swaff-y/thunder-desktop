@@ -21,7 +21,7 @@ vi.mock('../../components/desktop/Sidebar', () => ({
 }))
 
 vi.mock('../../components/desktop/TopBar', () => ({
-  default: ({ onAskCatalogue }: { onAskCatalogue: () => void }) => (
+  default: ({ onAskCatalogue }: { onAskCatalogue?: () => void }) => (
     <button type="button" onClick={onAskCatalogue}>
       Ask
     </button>
@@ -29,7 +29,6 @@ vi.mock('../../components/desktop/TopBar', () => ({
 }))
 
 vi.mock('../../components/chat/ChatPanel', () => ({
-  COMPOSER_INPUT_ID: 'chat-composer',
   default: () => null
 }))
 

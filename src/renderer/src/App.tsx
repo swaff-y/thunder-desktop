@@ -1,7 +1,7 @@
 // HashRouter is used (not BrowserRouter) because the packaged Electron renderer
 // loads from file:// in production, which does not support history-API routing.
 import { useState } from 'react'
-import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom'
 import DesktopLayout from './layouts/DesktopLayout'
 import { QueryProvider } from './components/QueryProvider'
 import { AuthProvider, useAuth } from './hooks/useAuth'
@@ -18,6 +18,7 @@ import Login from './pages/Login'
 import Home from './pages/Home'
 import CategoryList from './pages/CategoryList'
 import CategoryDetail from './pages/CategoryDetail'
+import Watch from './pages/Watch'
 import MultiWatch from './pages/MultiWatch'
 import Stats from './pages/Stats'
 import LoadingSpinner from './components/shared/LoadingSpinner'
@@ -64,8 +65,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }): React.JSX.
   return <>{children}</>
 }
 
-// TD-035, TD-038 follow-up: one DesktopLayout shared across the protected
-// routes keeps Watch and the chat drawer mounted through tab switches.
+// TD-035: one DesktopLayout shared across the protected routes keeps the chat
+// drawer mounted through tab switches.
 function ProtectedDesktopOutlet(): React.JSX.Element {
   return (
     <ProtectedRoute>
@@ -74,6 +75,13 @@ function ProtectedDesktopOutlet(): React.JSX.Element {
       </DesktopLayout>
     </ProtectedRoute>
   )
+}
+
+// Keyed by id: /watch/a to /watch/b matches the same route, and without the
+// key React would reuse the first record's player for the second.
+function WatchRoute(): React.JSX.Element {
+  const { id = '' } = useParams<{ id: string }>()
+  return <Watch key={id} id={id} />
 }
 
 export function AppRoutes(): React.JSX.Element {
@@ -93,10 +101,7 @@ export function AppRoutes(): React.JSX.Element {
         {/* TD-111: the Browser tab moved to halo-browser. Without this, a
             stale #/browser hash would match /:category below. */}
         <Route path="/browser" element={<Navigate to="/" replace />} />
-        {/* TD-038 follow-up: Watch is rendered persistently in DesktopLayout
-            so the <video> element survives tab switches; the route exists
-            only so /watch links match the protected outlet. */}
-        <Route path="/watch/:id" element={null} />
+        <Route path="/watch/:id" element={<WatchRoute />} />
         <Route path="/:category" element={<CategoryList />} />
         <Route path="/:category/:id" element={<CategoryDetail />} />
       </Route>

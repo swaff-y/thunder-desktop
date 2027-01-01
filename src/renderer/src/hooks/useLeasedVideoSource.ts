@@ -102,12 +102,7 @@ export function useLeasedVideoSource(
                 setFaultedSrc(video.getAttribute("src"));
                 break;
               case "teardown":
-                video.pause();
-                // Clearing src + load() tears the media element down so Chromium
-                // closes the in-flight range request to the media URL. Pause alone
-                // leaves the connection open.
-                video.removeAttribute("src");
-                video.load();
+                tearDown(video);
                 break;
             }
           }
@@ -153,13 +148,20 @@ export function useLeasedVideoSource(
     };
   }, [videoRef, isEnabled, dispatch]);
 
-  useEffect(
-    () => () => {
+  // Removing the element does not close its media request, so unmounting tears
+  // it down, whichever way the viewer left. The element is captured because
+  // React has cleared `videoRef` by the time this cleanup runs. The state starts
+  // over because StrictMode runs this cleanup and then loads the same element
+  // afresh.
+  useEffect(() => {
+    const video = videoRef.current;
+    return () => {
       clearSwapTimer(swapTimerRef);
       releaseFrame(frameRef, frameTimerRef);
-    },
-    []
-  );
+      sourceRef.current = initialLeasedSource;
+      if (video) tearDown(video);
+    };
+  }, [videoRef]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -215,6 +217,16 @@ export function useLeasedVideoSource(
     stop,
     frameRef,
   };
+}
+
+/**
+ * Clearing src + load() makes Chromium close the in-flight range request to
+ * the media URL. Pause alone leaves the connection open.
+ */
+function tearDown(video: HTMLVideoElement): void {
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
 }
 
 function clearSwapTimer(timerRef: RefObject<Timer | null>): void {

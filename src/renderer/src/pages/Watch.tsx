@@ -13,10 +13,9 @@ import CopyIdButton from "../components/shared/CopyIdButton";
 
 interface WatchProps {
   id: string;
-  onBack?: () => void;
 }
 
-export default function Watch({ id, onBack }: WatchProps) {
+export default function Watch({ id }: WatchProps) {
   const navigate = useNavigate();
   const { data: record, isLoading, error, isFetching, refetch } = useRecord(id);
   const { resolveWatchBackTarget } = useTabHistory();
@@ -32,7 +31,6 @@ export default function Watch({ id, onBack }: WatchProps) {
 
   function handleBack() {
     playerRef.current?.stop();
-    onBack?.();
     navigate(resolveWatchBackTarget(record));
   }
 

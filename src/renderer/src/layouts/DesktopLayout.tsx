@@ -5,7 +5,6 @@ import { useChatEnabled } from "../hooks/useSettings";
 import Sidebar from "../components/desktop/Sidebar";
 import TopBar from "../components/desktop/TopBar";
 import ChatDrawer from "../components/chat/ChatDrawer";
-import Watch from "../pages/Watch";
 
 interface DesktopLayoutProps {
   children: React.ReactNode;
@@ -15,21 +14,10 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
   const { logout } = useAuth();
   const location = useLocation();
   const isLogin = location.pathname === "/login";
-  const watchMatch = useMatch("/watch/:id");
-  const isWatch = !!watchMatch;
-
-  // Persist the most recently visited /watch/:id so the Watch component
-  // (and its <video> element) stays mounted across tab switches; the
-  // playback position is preserved as long as it isn't unmounted.
-  const watchId = watchMatch?.params.id ?? null;
-  const [activeWatchId, setActiveWatchId] = useState<string | null>(watchId);
-  // Set during render, not in an effect: an effect runs after paint, so the
-  // layout would draw the previous record once before correcting itself.
-  // Leaving /watch/:id keeps the id — only clearActiveWatch drops it.
-  if (watchId !== null && watchId !== activeWatchId) setActiveWatchId(watchId);
+  const isWatch = useMatch("/watch/:id") !== null;
 
   // The drawer is mounted beside the page column so the conversation
-  // outlives navigation, the way Watch does.
+  // outlives navigation.
   const [chatOpen, setChatOpen] = useState(false);
   const chatEnabled = useChatEnabled();
   // TD-158: no chat on the player, where the drawer would cover the video.
@@ -48,10 +36,6 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
       if (document.activeElement === document.body) playerStartRef.current?.focus();
     };
   }, [chatOpen]);
-
-  function clearActiveWatch(): void {
-    setActiveWatchId(null);
-  }
 
   function openChat(): void {
     setChatOpen(true);
@@ -77,16 +61,11 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
             Player
           </p>
         )}
-        {/* TD-038 follow-up: Watch is mounted persistently, so navigating
-            away and back doesn't reload the video. */}
-        <div className="desktop-content" style={{ display: isWatch ? "none" : "block" }}>
+        {/* Keyed so the player gets its own scroll position: opened from a
+            scrolled page, it would otherwise start with the video off screen. */}
+        <div key={isWatch ? "watch" : "page"} className="desktop-content">
           {children}
         </div>
-        {activeWatchId && (
-          <div className="desktop-content" style={{ display: isWatch ? "block" : "none" }}>
-            <Watch key={activeWatchId} id={activeWatchId} onBack={clearActiveWatch} />
-          </div>
-        )}
       </div>
       <ChatDrawer open={chatOpen} onClose={closeChat} />
 

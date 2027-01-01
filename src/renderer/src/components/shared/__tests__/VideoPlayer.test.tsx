@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRef, type Ref } from "react";
+import { StrictMode, createRef, type Ref } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer, { type VideoPlayerHandle } from "../VideoPlayer";
@@ -120,6 +120,33 @@ describe("VideoPlayer", () => {
     expect(video.autoplay).toBe(true);
     expect(fetchMediaUrl).toHaveBeenCalledWith("rec-1");
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("plays a lease that was already cached after StrictMode's rehearsal unmount", async () => {
+    const client = newClient();
+    const now = Date.now();
+    client.setQueryData(["media", "rec-1"], {
+      url: "https://s3.test/a",
+      issuedAt: now,
+      expiresAt: now + 15 * 60_000,
+    });
+    const { container } = render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <VideoPlayer recordId="rec-1" />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+
+    const video = container.querySelector("video");
+    expect(video?.getAttribute("src")).toBe("https://s3.test/a");
+    expect(video?.autoplay).toBe(true);
+
+    // Were the rehearsal's load remembered, the real load would count as a swap
+    // and hold this refresh back for the swap interval.
+    fetchMediaUrl.mockResolvedValue(response("https://s3.test/b"));
+    await refresh(client);
+    await vi.waitFor(() => expect(video?.getAttribute("src")).toBe("https://s3.test/b"));
   });
 
   it("warns with its lifetime when a lease is shorter than the refresh lead", async () => {

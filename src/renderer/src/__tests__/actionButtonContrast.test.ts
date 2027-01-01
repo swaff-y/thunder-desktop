@@ -7,7 +7,8 @@ import { themeCss } from './themeCss'
 // TD-152: the chat pills take their caption colour from thunder-core's
 // .action-button. Some of them are links, and the app's a:hover outranks
 // .action-button, so a hovered link pill takes its colour from the app's own
-// rule instead.
+// rule instead. Every pill sits on --color-surface: the drawer, the cards and
+// the overlay all paint it.
 const overrides = readFileSync(resolve(__dirname, '../theme/bootstrap-overrides.css'), 'utf8')
 const token = tokenReader(themeCss)
 

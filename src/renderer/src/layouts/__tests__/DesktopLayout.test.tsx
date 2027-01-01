@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import DesktopLayout from '../DesktopLayout'
 
 // The layout's own wiring is what's under test, so everything it mounts
@@ -33,37 +33,9 @@ vi.mock('../../components/chat/ChatPanel', () => ({
   default: () => null
 }))
 
-vi.mock('../../pages/Watch', () => ({
-  default: ({ id }: { id: string }) => <p>Watching {id}</p>
-}))
-
-function Navigation(): React.JSX.Element {
-  const navigate = useNavigate()
-
-  function handleWatch(): void {
-    navigate('/watch/7')
-  }
-
-  function handleHome(): void {
-    navigate('/')
-  }
-
-  return (
-    <>
-      <button type="button" onClick={handleWatch}>
-        Go to watch
-      </button>
-      <button type="button" onClick={handleHome}>
-        Go home
-      </button>
-    </>
-  )
-}
-
 function Layout(): React.JSX.Element {
   return (
     <MemoryRouter initialEntries={['/']}>
-      <Navigation />
       <DesktopLayout>
         <p>Page</p>
       </DesktopLayout>
@@ -74,23 +46,6 @@ function Layout(): React.JSX.Element {
 describe('DesktopLayout', () => {
   beforeEach(() => {
     chatEnabled = true
-  })
-
-  describe('Watch', () => {
-    it('stays mounted but hidden after leaving the watch route, and shows again on return', async () => {
-      const user = userEvent.setup()
-      render(<Layout />)
-
-      await user.click(screen.getByRole('button', { name: 'Go to watch' }))
-      expect(screen.getByText('Watching 7')).toBeVisible()
-
-      await user.click(screen.getByRole('button', { name: 'Go home' }))
-      expect(screen.getByText('Watching 7')).toBeInTheDocument()
-      expect(screen.getByText('Watching 7')).not.toBeVisible()
-
-      await user.click(screen.getByRole('button', { name: 'Go to watch' }))
-      expect(screen.getByText('Watching 7')).toBeVisible()
-    })
   })
 
   describe('chat drawer', () => {

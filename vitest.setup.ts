@@ -17,6 +17,12 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
     }) as unknown as MediaQueryList
 }
 
+// jsdom logs "Not implemented" for these, and a player calls both on unmount.
+if (typeof HTMLMediaElement !== 'undefined') {
+  HTMLMediaElement.prototype.pause = () => {}
+  HTMLMediaElement.prototype.load = () => {}
+}
+
 afterEach(() => {
   cleanup()
 })

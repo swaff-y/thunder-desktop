@@ -367,6 +367,10 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
+    // An input method uses these keys to pick and confirm characters. When
+    // compositionend fires before the keydown, isComposing is already false
+    // but keyCode is still 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     // The chat convention, not the textarea's: a bare Enter sends rather than
     // inserting the newline it would natively, which is Shift+Enter's job.
     if (event.key === "Enter" && !event.shiftKey) {

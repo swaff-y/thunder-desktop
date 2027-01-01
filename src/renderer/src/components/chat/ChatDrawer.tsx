@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import ChatPanel, { COMPOSER_INPUT_ID } from "./ChatPanel";
+import ChatPanel, { type ChatPanelHandle } from "./ChatPanel";
 import { PILL_BUTTON } from "./pill-button";
 
 interface ChatDrawerProps {
@@ -25,12 +25,13 @@ export default function ChatDrawer({ open, onClose }: ChatDrawerProps): React.JS
 function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [isWide, setIsWide] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<ChatPanelHandle>(null);
 
-  // Opening hands the keyboard the composer; closing hands it back to
+  // Opening hands the keyboard to the chat; closing hands it back to
   // whatever opened the drawer, which is the top bar button.
   useEffect(() => {
     const opener = document.activeElement;
-    panelRef.current?.querySelector<HTMLTextAreaElement>(`#${COMPOSER_INPUT_ID}`)?.focus();
+    chatRef.current?.takeFocus();
     return () => {
       if (opener instanceof HTMLElement) opener.focus();
     };
@@ -91,7 +92,7 @@ function Drawer({ onClose }: { onClose: () => void }): React.JSX.Element {
           </button>
         </header>
 
-        <ChatPanel expandable />
+        <ChatPanel expandable ref={chatRef} />
       </div>
 
       <style>{`

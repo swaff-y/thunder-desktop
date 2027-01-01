@@ -29,7 +29,6 @@ vi.mock('../../components/desktop/TopBar', () => ({
 }))
 
 vi.mock('../../components/chat/ChatPanel', () => ({
-  COMPOSER_INPUT_ID: 'chat-composer',
   default: () => null
 }))
 

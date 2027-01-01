@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   initialLeasedSource,
+  initialResumingSource,
   MIN_SWAP_INTERVAL_MS,
   nextLeasedSource,
   type LeasedSourceCommand,
@@ -324,5 +325,101 @@ const table: Row[] = [
 describe("nextLeasedSource", () => {
   it.each(table)("$rule", ({ events, commands }) => {
     expect(commandsAfter(events)).toEqual(commands);
+  });
+});
+
+describe("nextLeasedSource, resuming a saved position", () => {
+  function run(events: readonly LeasedSourceEvent[]) {
+    let source = initialResumingSource;
+    let commands: readonly LeasedSourceCommand[] = [];
+    for (const event of events) {
+      ({ source, commands } = nextLeasedSource(source, event));
+    }
+    return { source, commands };
+  }
+
+  const urlFirst: LeasedSourceEvent[] = [{ type: "urlArrived", url: A, now: 0 }];
+  const resumedLoad: LeasedSourceEvent[] = [
+    ...urlFirst,
+    { type: "resumeRead", time: 120 },
+    { type: "swapped", url: A, now: 0, playback: null },
+  ];
+
+  it("keeps the first URL waiting until the position is read", () => {
+    const { source, commands } = run(urlFirst);
+    expect(commands).toEqual([]);
+    expect(source.waitingUrl).toBe(A);
+  });
+
+  it("loads the waiting URL when the position arrives second, and seeks to it", () => {
+    expect(run([...urlFirst, { type: "resumeRead", time: 120 }]).commands).toEqual([
+      { type: "swapNow", url: A },
+    ]);
+    expect(run(resumedLoad).commands).toEqual([{ type: "load", url: A, autoplay: true }]);
+    expect(run([...resumedLoad, { type: "metadata", currentTime: 0 }]).commands).toEqual([
+      { type: "seek", time: 120 },
+    ]);
+  });
+
+  it("loads the URL the moment it arrives when the position was read first", () => {
+    expect(
+      run([{ type: "resumeRead", time: 120 }, { type: "urlArrived", url: A, now: 0 }]).commands
+    ).toEqual([{ type: "swapNow", url: A }]);
+  });
+
+  it("starts from the beginning when nothing was saved", () => {
+    const events: LeasedSourceEvent[] = [
+      ...urlFirst,
+      { type: "resumeRead", time: null },
+      { type: "swapped", url: A, now: 0, playback: null },
+      { type: "metadata", currentTime: 0 },
+    ];
+    expect(run(events).commands).toEqual([]);
+  });
+
+  it("does not load on a recovery or a fault before the position is known", () => {
+    expect(run([...urlFirst, { type: "recoverRequested" }]).commands).toEqual([]);
+    expect(
+      run([...urlFirst, { type: "fault", currentTime: 0, leaseEnabled: true }]).commands
+    ).toEqual([{ type: "releaseFrame" }]);
+  });
+
+  it("lets stop win over a late position", () => {
+    const { source, commands } = run([
+      ...urlFirst,
+      { type: "stop" },
+      { type: "resumeRead", time: 120 },
+    ]);
+    expect(commands).toEqual([]);
+    expect(source.waitingUrl).toBeNull();
+  });
+
+  it("ignores a second position", () => {
+    expect(
+      run([...resumedLoad, { type: "resumeRead", time: 5 }, { type: "metadata", currentTime: 0 }])
+        .commands
+    ).toEqual([{ type: "seek", time: 120 }]);
+  });
+
+  it("keeps the resume point when a URL refreshes before the load settles", () => {
+    const events: LeasedSourceEvent[] = [
+      ...resumedLoad,
+      { type: "urlArrived", url: B, now: 1000 },
+      { type: "swapped", url: B, now: 1000, playback: { time: 0, paused: true } },
+      { type: "metadata", currentTime: 0 },
+    ];
+    expect(run(events).commands).toEqual([{ type: "seek", time: 120 }]);
+  });
+
+  it("keeps the live position when a URL refreshes after the load settles", () => {
+    const events: LeasedSourceEvent[] = [
+      ...resumedLoad,
+      { type: "metadata", currentTime: 120 },
+      { type: "settled", via: "canPlay" },
+      { type: "urlArrived", url: B, now: 1000 },
+      { type: "swapped", url: B, now: 1000, playback: playing(187) },
+      { type: "metadata", currentTime: 0 },
+    ];
+    expect(run(events).commands).toEqual([{ type: "seek", time: 187 }]);
   });
 });

@@ -6,7 +6,8 @@ import SettingsModal, { OPEN_SETTINGS_EVENT } from "./SettingsModal";
 
 interface TopBarProps {
   onLogout: () => void;
-  onAskCatalogue: () => void;
+  /** Absent on a page that does not offer the chat. */
+  onAskCatalogue?: () => void;
 }
 
 const isMac = window.thunder.platform === "darwin";
@@ -26,7 +27,7 @@ export default function TopBar({ onLogout, onAskCatalogue }: TopBarProps) {
   return (
     <header className={`desktop-topbar${isMac ? " desktop-topbar--mac" : ""}`}>
       <div className="topbar-spacer" />
-      {chatEnabled && (
+      {chatEnabled && onAskCatalogue && (
         <button type="button" className="topbar-ask" onClick={onAskCatalogue}>
           Ask catalogue
         </button>

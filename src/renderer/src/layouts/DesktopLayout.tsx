@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useMatch } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useChatEnabled } from "../hooks/useSettings";
@@ -35,6 +35,21 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
   // Turning the chat off in Settings closes the drawer for good — turning it
   // back on must not spring it open again.
   if (chatOpen && !chatEnabled) setChatOpen(false);
+  // TD-158: no chat on the player, where the drawer would cover the video.
+  // State, not a render condition, so leaving the player does not reopen it.
+  if (chatOpen && isWatch) setChatOpen(false);
+
+  // The button the drawer hands the focus back to is not on the player, so
+  // the focus would be left on the body. This cleanup runs after the drawer's.
+  // The target is the scroller, not a control in it: it is there before the
+  // record loads, and it takes the arrow keys.
+  const playerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!chatOpen) return;
+    return () => {
+      if (document.activeElement === document.body) playerRef.current?.focus();
+    };
+  }, [chatOpen]);
 
   function clearActiveWatch(): void {
     setActiveWatchId(null);
@@ -56,14 +71,19 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
     <div className="desktop-layout">
       <Sidebar />
       <div className="desktop-main">
-        <TopBar onLogout={logout} onAskCatalogue={openChat} />
+        <TopBar onLogout={logout} onAskCatalogue={isWatch ? undefined : openChat} />
         {/* TD-038 follow-up: Watch is mounted persistently, so navigating
             away and back doesn't reload the video. */}
         <div className="desktop-content" style={{ display: isWatch ? "none" : "block" }}>
           {children}
         </div>
         {activeWatchId && (
-          <div className="desktop-content" style={{ display: isWatch ? "block" : "none" }}>
+          <div
+            ref={playerRef}
+            tabIndex={-1}
+            className="desktop-content"
+            style={{ display: isWatch ? "block" : "none" }}
+          >
             <Watch key={activeWatchId} id={activeWatchId} onBack={clearActiveWatch} />
           </div>
         )}

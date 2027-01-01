@@ -10,6 +10,7 @@ import { jwtDecode } from "jwt-decode";
 import { login as apiLogin } from "../api/halo";
 import {
   clearSessionEndedNotice,
+  clearStoredSession,
   isSessionEnded,
   migratePasswordToRefreshToken,
   noteSessionEnded,
@@ -19,6 +20,7 @@ import {
 import { setCachedCreds, resetClientGuards } from "../api/client";
 import { errorMessage } from "../../../shared/errors";
 import type { ThunderBiometricUnlockResult } from "../../../preload/thunder-api";
+import { endPlaybackHistory, startPlaybackHistory } from "../api/playbackPositions";
 import { queryClient } from "../api/cache";
 import { RANDOM_RECORDS_KEY } from "./useRecords";
 import { useTabHistory } from "./useTabHistory";
@@ -140,6 +142,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { clearHistory: clearTabHistory } = useTabHistory();
   const { clear: clearChat } = useChatActions();
 
+  const signIn = useCallback((creds: FreshCreds) => {
+    const next = signedInState(creds);
+    if (next.userId) startPlaybackHistory(next.userId);
+    setState(next);
+  }, []);
+
   const isAuthenticated = !!state.token && isTokenValid(state.token);
   // TD-094: derived, not synchronised. A record that turns out to be a
   // dead session clears itself in the boot check below and the gate opens
@@ -180,12 +188,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             const fresh = await migratePasswordToRefreshToken(creds.email, creds.password);
             if (cancelled) return;
-            setState(signedInState(fresh));
+            signIn(fresh);
             return;
           } catch (error) {
             console.error("[useAuth] refresh-token migration failed:", errorMessage(error));
             noteSessionEnded(error);
-            await window.thunder?.auth.clear();
+            await clearStoredSession();
             if (!cancelled) setCachedCreds(null);
             return;
           }
@@ -193,7 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (creds && isTokenValid(creds.token)) {
           setCachedCreds({ token: creds.token, apiKey: creds.apiKey });
-          setState(signedInState(creds));
+          signIn(creds);
           return;
         }
 
@@ -201,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             const fresh = await reauthenticate();
             if (cancelled) return;
-            setState(signedInState(fresh));
+            signIn(fresh);
             return;
           } catch (error) {
             // TD-093: only a revoked/expired refresh token clears the
@@ -210,12 +218,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // leaves the credential in place to try again.
             if (isSessionEnded(error)) {
               noteSessionEnded(error);
-              await window.thunder?.auth.clear();
+              await clearStoredSession();
             }
           }
         } else if (creds) {
           // expired token, no refresh token — clear silently.
-          await window.thunder?.auth.clear();
+          await clearStoredSession();
+        } else {
+          // No record, or one main could not read: whoever signs in next may
+          // not be the viewer whose positions are still here.
+          void endPlaybackHistory();
         }
 
         if (!cancelled) setCachedCreds(null);
@@ -230,7 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [signIn]);
 
   /**
    * TD-094: the transition a fresh session puts the app through,
@@ -242,8 +254,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSessionEndedNotice();
     resetClientGuards();
     queryClient.invalidateQueries({ queryKey: RANDOM_RECORDS_KEY });
-    setState(signedInState(creds));
-  }, []);
+    signIn(creds);
+  }, [signIn]);
 
   const login = useCallback(
     async (email: string, password: string, staySignedIn = true) => {
@@ -289,7 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // TD-094: the remembered password goes with the session. Leaving it
     // behind would hand the next person at the machine a sign-in.
     const results = await Promise.allSettled([
-      window.thunder?.auth.clear(),
+      clearStoredSession(),
       window.thunder?.auth.biometric?.forget(),
     ]);
     for (const r of results) {
@@ -315,7 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!state.token || isTokenValid(state.token)) return;
       try {
         const fresh = await reauthenticate();
-        setState(signedInState(fresh));
+        signIn(fresh);
       } catch (error) {
         if (isSessionEnded(error)) {
           noteSessionEnded(error);
@@ -325,7 +337,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
-  }, [state.token, logout]);
+  }, [state.token, logout, signIn]);
 
   return React.createElement(
     AuthContext.Provider,

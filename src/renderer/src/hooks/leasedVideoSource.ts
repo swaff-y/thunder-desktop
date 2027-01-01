@@ -30,6 +30,11 @@ export type LeasedSource = {
   readonly skipInterval: boolean;
   /** A refresh URL waiting out the interval, so a recovery can apply it now. */
   readonly waitingUrl: string | null;
+  /**
+   * The saved position is still being read. No URL loads before it is known,
+   * because the first load is the one that starts at it.
+   */
+  readonly awaitingResume: boolean;
 };
 
 export const initialLeasedSource: LeasedSource = {
@@ -41,7 +46,11 @@ export const initialLeasedSource: LeasedSource = {
   lastSwapAt: -Infinity,
   skipInterval: false,
   waitingUrl: null,
+  awaitingResume: false,
 };
+
+/** For a player that starts at a saved position: it loads once `resumeRead` arrives. */
+export const initialResumingSource: LeasedSource = { ...initialLeasedSource, awaitingResume: true };
 
 export type LeasedSourceEvent =
   | { readonly type: "urlArrived"; readonly url: string; readonly now: number }
@@ -53,6 +62,8 @@ export type LeasedSourceEvent =
       readonly playback: Resume | null;
     }
   | { readonly type: "metadata"; readonly currentTime: number }
+  /** The saved position, or null to start at the beginning. */
+  | { readonly type: "resumeRead"; readonly time: number | null }
   | { readonly type: "settled"; readonly via: "seeked" | "canPlay" }
   | { readonly type: "fault"; readonly currentTime: number; readonly leaseEnabled: boolean }
   | { readonly type: "recoverRequested" }
@@ -85,6 +96,7 @@ export function nextLeasedSource(source: LeasedSource, event: LeasedSourceEvent)
       // A newer URL replaces any that was waiting its turn.
       const next = { ...source, waitingUrl: null };
       if (source.stopped) return { source: next, commands: [] };
+      if (source.awaitingResume) return { source: { ...next, waitingUrl: event.url }, commands: [] };
       const wait = source.lastSwapAt + MIN_SWAP_INTERVAL_MS - event.now;
       if (source.skipInterval || wait <= 0) {
         return { source: next, commands: [{ type: "swapNow", url: event.url }] };
@@ -93,6 +105,16 @@ export function nextLeasedSource(source: LeasedSource, event: LeasedSourceEvent)
         source: { ...next, waitingUrl: event.url },
         commands: [{ type: "swapIn", url: event.url, ms: wait }],
       };
+    }
+    case "resumeRead": {
+      if (!source.awaitingResume || source.stopped) return { source, commands: [] };
+      const resumed = {
+        ...source,
+        awaitingResume: false,
+        pending: event.time === null ? source.pending : { time: event.time, paused: false },
+      };
+      if (source.waitingUrl === null) return { source: resumed, commands: [] };
+      return { source: resumed, commands: [{ type: "swapNow", url: source.waitingUrl }] };
     }
     case "swapped": {
       if (source.stopped) return { source: { ...source, waitingUrl: null }, commands: [] };
@@ -168,6 +190,7 @@ export function nextLeasedSource(source: LeasedSource, event: LeasedSourceEvent)
 
 /** A waiting URL goes in at once; otherwise the lease is refetched and its swap skips the interval. */
 function recover(source: LeasedSource): LeasedSourceStep {
+  if (source.awaitingResume) return { source, commands: [] };
   if (source.waitingUrl !== null) {
     return { source, commands: [{ type: "swapNow", url: source.waitingUrl }] };
   }

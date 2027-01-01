@@ -66,6 +66,7 @@ export default function Watch({ id }: WatchProps) {
           title={record.name}
           className="watch-player-desktop"
           onFirstPlay={handleFirstPlay}
+          resumable
         />
       </div>
       <div className="watch-info-desktop">

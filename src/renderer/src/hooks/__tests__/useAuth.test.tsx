@@ -5,10 +5,13 @@
  * themselves are covered in `api/__tests__/reauth.test.ts`.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThunderStoredAuthCredentials } from "../../../../preload/thunder-api";
 import { statusFailure, transportFailure } from "../../api/__tests__/axios-failures";
+import { playbackPositions, startPlaybackHistory } from "../../api/playbackPositions";
+import VideoPlayer from "../../components/shared/VideoPlayer";
 import { AuthProvider, useAuth } from "../useAuth";
 
 vi.mock("../useTabHistory", () => ({
@@ -17,6 +20,14 @@ vi.mock("../useTabHistory", () => ({
 
 vi.mock("@swaff-y/thunder-core", () => ({
   useChatActions: () => ({ clear: vi.fn() }),
+}));
+
+vi.mock("../../api/halo", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/halo")>()),
+  fetchMediaUrl: vi.fn(async () => ({
+    data: { url: "https://s3.test/a", expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() },
+    date: null,
+  })),
 }));
 
 vi.mock("../../api/cache", () => ({
@@ -393,5 +404,126 @@ describe("logout (TD-094)", () => {
     // A password left behind is a sign-in for the next person at the machine.
     expect(biometricForget).toHaveBeenCalledTimes(1);
     expect(clear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saved playback positions", () => {
+  const seed = (): Promise<void> =>
+    playbackPositions.save("rec-1", { position: 120, duration: 600 });
+  const saved = (): Promise<number | null> => playbackPositions.resumeAt("rec-1");
+
+  function SignOutWithPlayer() {
+    const { isAuthenticated, isLoading, logout } = useAuth();
+    if (isLoading) return <p>loading</p>;
+    return (
+      <>
+        <p>{isAuthenticated ? "signed in" : "signed out"}</p>
+        {isAuthenticated && <VideoPlayer recordId="rec-1" resumable />}
+        <button onClick={() => void logout()}>sign out</button>
+      </>
+    );
+  }
+
+  beforeEach(async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    startPlaybackHistory("user-1");
+    await seed();
+  });
+
+  it("are erased by signing out, even from a player that saves as it unmounts", async () => {
+    stored = { token: VALID, apiKey: "k", email: "kyle@example.com", refreshToken: "refresh-1" };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <SignOutWithPlayer />
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(container.querySelector("video")).not.toBeNull());
+    const video = container.querySelector("video") as HTMLVideoElement;
+    await waitFor(() => expect(video.src).toBe("https://s3.test/a"));
+    Object.defineProperty(video, "currentTime", { configurable: true, value: 200 });
+    Object.defineProperty(video, "duration", { configurable: true, value: 600 });
+    act(() => {
+      video.dispatchEvent(new Event("pause"));
+    });
+    expect(await saved()).toBe(200);
+
+    fireEvent.click(screen.getByRole("button", { name: "sign out" }));
+
+    await waitFor(() => expect(screen.getByText("signed out")).toBeInTheDocument());
+    expect(container.querySelector("video")).toBeNull();
+    await waitFor(async () => expect(await saved()).toBeNull());
+  });
+
+  it("are erased when the boot finds no session it can read", async () => {
+    stored = null;
+    await boot();
+    expect(await saved()).toBeNull();
+  });
+
+  it("are saved again after the next sign-in", async () => {
+    stored = { token: EXPIRED, apiKey: "k", email: "kyle@example.com" };
+    window.thunder!.auth.biometric.unlock = vi.fn(async () => ({ ok: true as const, ...FRESH }));
+    function SignIn() {
+      const { loginWithBiometric } = useAuth();
+      return <button onClick={() => void loginWithBiometric()}>sign in</button>;
+    }
+    render(
+      <AuthProvider>
+        <Probe />
+        <SignIn />
+      </AuthProvider>
+    );
+    await screen.findByText("signed out");
+    await seed();
+    expect(await saved()).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    await screen.findByText("signed in");
+    await seed();
+    expect(await saved()).toBe(120);
+  });
+
+  it("are erased when a refresh token has been revoked", async () => {
+    stored = { token: EXPIRED, apiKey: "k", email: "kyle@example.com", refreshToken: "r" };
+    reauth.mockRejectedValue(statusFailure(401));
+    await boot();
+    expect(await saved()).toBeNull();
+  });
+
+  it("are erased when an expired session has no refresh token", async () => {
+    stored = { token: EXPIRED, apiKey: "k", email: "kyle@example.com" };
+    await boot();
+    expect(await saved()).toBeNull();
+  });
+
+  it("are erased when the password migration fails", async () => {
+    stored = { token: VALID, apiKey: "k", email: "kyle@example.com", password: "pw" };
+    migrate.mockRejectedValue(statusFailure(401));
+    await boot();
+    expect(await saved()).toBeNull();
+  });
+
+  it("are kept when the boot is only offline or the backend is busy", async () => {
+    stored = { token: EXPIRED, apiKey: "k", email: "kyle@example.com", refreshToken: "r" };
+    reauth.mockRejectedValue(transportFailure());
+    await boot();
+    expect(await saved()).toBe(120);
+    cleanup();
+    reauth.mockRejectedValue(statusFailure(500));
+    await boot();
+    expect(await saved()).toBe(120);
+  });
+
+  it("are kept when the boot signs the user in", async () => {
+    stored = { token: VALID, apiKey: "k", email: "kyle@example.com", refreshToken: "r" };
+    await boot();
+    expect(await saved()).toBe(120);
   });
 });

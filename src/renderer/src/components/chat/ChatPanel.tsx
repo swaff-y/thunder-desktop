@@ -41,9 +41,9 @@ const RUNNING_QUERY = "Running catalogue query…";
 const THINKING = "Thinking…";
 
 /** What the drawer can ask of the panel it opens. */
-export type ChatPanelHandle = {
+export interface ChatPanelHandle {
   takeFocus: () => void;
-};
+}
 
 interface ChatPanelProps {
   expandable?: boolean;
@@ -252,7 +252,7 @@ function ChatGreeting({
  * the overlay has somewhere to draw. Off by default — `ChatPanel` renders
  * outside the drawer too, and an overlay there would cover the page.
  */
-export default function ChatPanel({ expandable = false, ref }: ChatPanelProps) {
+export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): React.JSX.Element {
   const { turns, isEmpty, status, usage, model, greeting, ask, retry, cancel, clear } =
     useChat();
   const [draft, setDraft] = useState(loadDraft);

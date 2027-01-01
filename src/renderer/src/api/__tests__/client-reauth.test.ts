@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { ThunderStoredAuthCredentials } from "../../../../preload/thunder-api";
 import { clearSessionEndedNotice, sessionEndedNotice } from "../auth";
 import client, { resetClientGuards, setCachedCreds } from "../client";
+import { playbackPositions, startPlaybackHistory } from "../playbackPositions";
 import { statusFailure, transportFailure } from "./axios-failures";
 
 const REFRESH_BODY = {
@@ -200,5 +201,33 @@ describe("401 interceptor", () => {
     expect(refresh).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("#/records");
+  });
+
+  describe("saved playback positions", () => {
+    const save = (position: number): Promise<void> =>
+      playbackPositions.save("rec-1", { position, duration: 600 });
+
+    beforeEach(async () => {
+      startPlaybackHistory();
+      await save(120);
+      plan = ["401"];
+    });
+
+    it("are erased when the session ends, and a closing player cannot put one back", async () => {
+      refresh.mockRejectedValue(statusFailure(401));
+
+      await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
+      await save(200);
+
+      expect(await playbackPositions.resumeAt("rec-1")).toBeNull();
+    });
+
+    it("are kept when the refresh never gets an answer", async () => {
+      refresh.mockRejectedValue(transportFailure());
+
+      await expect(client.get("/records")).rejects.toBeInstanceOf(AxiosError);
+
+      expect(await playbackPositions.resumeAt("rec-1")).toBe(120);
+    });
   });
 });

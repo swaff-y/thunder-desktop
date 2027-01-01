@@ -24,7 +24,7 @@ interface VideoPlayerProps {
   /**
    * Start at the position saved on this device for the record, and save it as
    * the viewer watches, pauses, leaves or quits. Off for a glanceable cell:
-   * MultiWatch grids four players that would each overwrite the other's place.
+   * MultiWatch is not a place the viewer left off.
    */
   resumable?: boolean;
   ref?: Ref<VideoPlayerHandle>;

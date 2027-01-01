@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThunderStoredAuthCredentials } from "../../../../preload/thunder-api";
 import { statusFailure, transportFailure } from "../../api/__tests__/axios-failures";
-import { playbackPositions } from "../../api/playbackPositions";
+import { playbackPositions, startPlaybackHistory } from "../../api/playbackPositions";
 import VideoPlayer from "../../components/shared/VideoPlayer";
 import { AuthProvider, useAuth } from "../useAuth";
 
@@ -429,6 +429,7 @@ describe("saved playback positions", () => {
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    startPlaybackHistory();
     await seed();
   });
 
@@ -459,10 +460,28 @@ describe("saved playback positions", () => {
     await waitFor(async () => expect(await saved()).toBeNull());
   });
 
-  it("are erased when the boot finds no stored session", async () => {
-    stored = null;
-    await boot();
+  it("are saved again after the next sign-in", async () => {
+    stored = { token: EXPIRED, apiKey: "k", email: "kyle@example.com" };
+    window.thunder!.auth.biometric.unlock = vi.fn(async () => ({ ok: true as const, ...FRESH }));
+    function SignIn() {
+      const { loginWithBiometric } = useAuth();
+      return <button onClick={() => void loginWithBiometric()}>sign in</button>;
+    }
+    render(
+      <AuthProvider>
+        <Probe />
+        <SignIn />
+      </AuthProvider>
+    );
+    await screen.findByText("signed out");
+    await seed();
     expect(await saved()).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+    await screen.findByText("signed in");
+    await seed();
+    expect(await saved()).toBe(120);
   });
 
   it("are erased when a refresh token has been revoked", async () => {

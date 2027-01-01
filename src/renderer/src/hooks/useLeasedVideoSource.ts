@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import type { PlaybackPositionStore } from "@swaff-y/thunder-core/headless";
 import {
   initialLeasedSource,
   initialResumingSource,
   nextLeasedSource,
   type LeasedSourceEvent,
 } from "./leasedVideoSource";
+import type { playbackPositions } from "../api/playbackPositions";
 import { useMediaLease } from "./useMediaLease";
 
 // TD-046: a `<video>` whose fetch stalls never retries on its own. Once a
@@ -23,6 +23,7 @@ export const FRAME_HOLD_MAX_MS = 3000;
 export const POSITION_SAVE_INTERVAL_MS = 5000;
 
 type Timer = ReturnType<typeof setTimeout>;
+type PlaybackPositions = typeof playbackPositions;
 
 export type LeasedVideoSource = {
   /** The lease was refused, or the URL faulted and the policy will not re-resolve it. */
@@ -50,7 +51,7 @@ export type LeasedVideoSource = {
 export function useLeasedVideoSource(
   videoRef: RefObject<HTMLVideoElement | null>,
   recordId: string,
-  positions?: PlaybackPositionStore
+  positions?: PlaybackPositions
 ): LeasedVideoSource {
   const { data: lease, isError, isEnabled, refetch } = useMediaLease(recordId);
   const url = lease?.url;
@@ -274,7 +275,7 @@ export function useLeasedVideoSource(
 function savePosition(
   video: HTMLVideoElement,
   recordId: string,
-  positions: PlaybackPositionStore | undefined
+  positions: PlaybackPositions | undefined
 ): void {
   void positions?.save(recordId, { position: video.currentTime, duration: video.duration });
 }
@@ -286,7 +287,7 @@ function savePosition(
 function saveAndTearDown(
   video: HTMLVideoElement,
   recordId: string,
-  positions: PlaybackPositionStore | undefined
+  positions: PlaybackPositions | undefined
 ): void {
   savePosition(video, recordId, positions);
   tearDown(video);

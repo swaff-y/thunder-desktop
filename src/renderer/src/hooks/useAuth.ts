@@ -6,7 +6,6 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 import { jwtDecode } from "jwt-decode";
 import { login as apiLogin } from "../api/halo";
 import {
@@ -20,7 +19,7 @@ import {
 import { setCachedCreds, resetClientGuards } from "../api/client";
 import { errorMessage } from "../../../shared/errors";
 import type { ThunderBiometricUnlockResult } from "../../../preload/thunder-api";
-import { playbackPositions } from "../api/playbackPositions";
+import { endPlaybackHistory, startPlaybackHistory } from "../api/playbackPositions";
 import { queryClient } from "../api/cache";
 import { RANDOM_RECORDS_KEY } from "./useRecords";
 import { useTabHistory } from "./useTabHistory";
@@ -187,8 +186,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch (error) {
             console.error("[useAuth] refresh-token migration failed:", errorMessage(error));
             noteSessionEnded(error);
+            void endPlaybackHistory();
             await window.thunder?.auth.clear();
-            await playbackPositions.clear();
             if (!cancelled) setCachedCreds(null);
             return;
           }
@@ -213,17 +212,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // leaves the credential in place to try again.
             if (isSessionEnded(error)) {
               noteSessionEnded(error);
+              void endPlaybackHistory();
               await window.thunder?.auth.clear();
-              await playbackPositions.clear();
             }
           }
         } else if (creds) {
           // expired token, no refresh token — clear silently.
+          void endPlaybackHistory();
           await window.thunder?.auth.clear();
-          await playbackPositions.clear();
-        } else {
-          // An app that quit midway through a sign-out can leave these behind.
-          await playbackPositions.clear();
         }
 
         if (!cancelled) setCachedCreds(null);
@@ -249,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCachedCreds(creds);
     clearSessionEndedNotice();
     resetClientGuards();
+    startPlaybackHistory();
     queryClient.invalidateQueries({ queryKey: RANDOM_RECORDS_KEY });
     setState(signedInState(creds));
   }, []);
@@ -294,6 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // reads the token per request — clearing it first would leave the
     // transcript on the server with nothing able to delete it.
     clearChat();
+    void endPlaybackHistory();
     // TD-094: the remembered password goes with the session. Leaving it
     // behind would hand the next person at the machine a sign-in.
     const results = await Promise.allSettled([
@@ -308,14 +306,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCachedCreds(null);
     resetClientGuards();
     clearTabHistory();
-    // A mounted player saves its position as it unmounts. The store runs its
-    // calls in order, so the unmount is committed first and the clear lands
-    // after that save instead of being undone by it.
-    flushSync(() => {
-      setLockArmed(false);
-      setState(EMPTY_STATE);
-    });
-    await playbackPositions.clear();
+    setLockArmed(false);
+    setState(EMPTY_STATE);
   }, [clearTabHistory, clearChat]);
 
   // Re-check token validity on window focus. If the JWT has expired, try

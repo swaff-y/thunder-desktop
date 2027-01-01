@@ -1,6 +1,7 @@
 import axios from "axios";
 import { API_URL } from "../config/env";
 import { isSessionEnded, noteSessionEnded, reauthenticate } from "./auth";
+import { endPlaybackHistory } from "./playbackPositions";
 
 interface CachedCreds {
   token: string;
@@ -56,12 +57,13 @@ interface RetriedConfig {
 }
 
 /**
- * The session is over: drop the record, the cache and the user onto the
- * login screen, exactly once. Only reached when the failure says so —
- * see {@link isSessionEnded}.
+ * The session is over: drop the record, the cache, the saved playback
+ * positions and the user onto the login screen, exactly once. Only reached
+ * when the failure says so — see {@link isSessionEnded}.
  */
 async function endSession(): Promise<void> {
   isRedirectingToLogin = true;
+  void endPlaybackHistory();
   try {
     await window.thunder?.auth.clear();
   } catch {

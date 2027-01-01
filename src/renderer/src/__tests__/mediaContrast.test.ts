@@ -18,12 +18,8 @@ import { themeCss } from './themeCss'
 // scrim, over an image or the placeholder. In every theme the scrim must be at
 // full strength where the text starts, and the media tokens must read at WCAG
 // AA (4.5:1) on it, even over a pure white image.
-const css = [
-  themeCss,
-  readFileSync(resolve(__dirname, '../theme/bootstrap-overrides.css'), 'utf8')
-].join('\n')
-const token = tokenReader(css)
-const tokenValue = tokenValueReader(css)
+const token = tokenReader(themeCss)
+const tokenValue = tokenValueReader(themeCss)
 
 // Electron keeps Chromium's default root font size; nothing in the app sets it.
 const ROOT_FONT_PX = 16

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useMatch } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useChatEnabled } from "../hooks/useSettings";
@@ -32,9 +32,22 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
   // outlives navigation, the way Watch does.
   const [chatOpen, setChatOpen] = useState(false);
   const chatEnabled = useChatEnabled();
-  // Turning the chat off in Settings closes the drawer for good — turning it
-  // back on must not spring it open again.
-  if (chatOpen && !chatEnabled) setChatOpen(false);
+  // TD-158: no chat on the player, where the drawer would cover the video.
+  const chatOffered = chatEnabled && !isWatch;
+  // Turning the chat off in Settings, or arriving at the player, closes the
+  // drawer for good — turning it back on, or leaving, must not spring it open
+  // again.
+  if (chatOpen && !chatOffered) setChatOpen(false);
+
+  // The button the drawer hands the focus back to is not on the player, so
+  // the focus would be left on the body. This cleanup runs after the drawer's.
+  const playerStartRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!chatOpen) return;
+    return () => {
+      if (document.activeElement === document.body) playerStartRef.current?.focus();
+    };
+  }, [chatOpen]);
 
   function clearActiveWatch(): void {
     setActiveWatchId(null);
@@ -56,7 +69,14 @@ export default function DesktopLayout({ children }: DesktopLayoutProps): React.J
     <div className="desktop-layout">
       <Sidebar />
       <div className="desktop-main">
-        <TopBar onLogout={logout} onAskCatalogue={openChat} />
+        <TopBar onLogout={logout} onAskCatalogue={chatOffered ? openChat : undefined} />
+        {/* Where the focus lands when the player closes the chat: here before
+            the record loads, and one Tab from the player's first control. */}
+        {isWatch && (
+          <p ref={playerStartRef} tabIndex={-1} className="visually-hidden">
+            Player
+          </p>
+        )}
         {/* TD-038 follow-up: Watch is mounted persistently, so navigating
             away and back doesn't reload the video. */}
         <div className="desktop-content" style={{ display: isWatch ? "none" : "block" }}>

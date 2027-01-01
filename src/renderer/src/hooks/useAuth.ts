@@ -6,6 +6,7 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { jwtDecode } from "jwt-decode";
 import { login as apiLogin } from "../api/halo";
 import {
@@ -19,6 +20,7 @@ import {
 import { setCachedCreds, resetClientGuards } from "../api/client";
 import { errorMessage } from "../../../shared/errors";
 import type { ThunderBiometricUnlockResult } from "../../../preload/thunder-api";
+import { playbackPositions } from "../api/playbackPositions";
 import { queryClient } from "../api/cache";
 import { RANDOM_RECORDS_KEY } from "./useRecords";
 import { useTabHistory } from "./useTabHistory";
@@ -186,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error("[useAuth] refresh-token migration failed:", errorMessage(error));
             noteSessionEnded(error);
             await window.thunder?.auth.clear();
+            await playbackPositions.clear();
             if (!cancelled) setCachedCreds(null);
             return;
           }
@@ -211,11 +214,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (isSessionEnded(error)) {
               noteSessionEnded(error);
               await window.thunder?.auth.clear();
+              await playbackPositions.clear();
             }
           }
         } else if (creds) {
           // expired token, no refresh token — clear silently.
           await window.thunder?.auth.clear();
+          await playbackPositions.clear();
+        } else {
+          // An app that quit midway through a sign-out can leave these behind.
+          await playbackPositions.clear();
         }
 
         if (!cancelled) setCachedCreds(null);
@@ -300,8 +308,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCachedCreds(null);
     resetClientGuards();
     clearTabHistory();
-    setLockArmed(false);
-    setState(EMPTY_STATE);
+    // A mounted player saves its position as it unmounts. The store runs its
+    // calls in order, so the unmount is committed first and the clear lands
+    // after that save instead of being undone by it.
+    flushSync(() => {
+      setLockArmed(false);
+      setState(EMPTY_STATE);
+    });
+    await playbackPositions.clear();
   }, [clearTabHistory, clearChat]);
 
   // Re-check token validity on window focus. If the JWT has expired, try

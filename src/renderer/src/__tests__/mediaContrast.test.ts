@@ -18,12 +18,9 @@ import { themeCss } from './themeCss'
 // scrim, over an image or the placeholder. In every theme the scrim must be at
 // full strength where the text starts, and the media tokens must read at WCAG
 // AA (4.5:1) on it, even over a pure white image.
-const css = [
-  themeCss,
-  readFileSync(resolve(__dirname, '../theme/bootstrap-overrides.css'), 'utf8')
-].join('\n')
-const token = tokenReader(css)
-const tokenValue = tokenValueReader(css)
+const token = tokenReader(themeCss)
+const tokenValue = tokenValueReader(themeCss)
+const overrides = readFileSync(resolve(__dirname, '../theme/bootstrap-overrides.css'), 'utf8')
 
 // Electron keeps Chromium's default root font size; nothing in the app sets it.
 const ROOT_FONT_PX = 16
@@ -94,6 +91,15 @@ function fullStrengthAtPx(declarations: Declarations, theme: Theme): number {
   if (stop === undefined) throw new Error(`unexpected background: ${background}`)
   return stop.trim() ? lengthPx(stop.trim(), declarations, theme) : Infinity
 }
+
+// TD-154: a definition here would win over thunder-core's, which is the one
+// measured below.
+it.each(['color-on-media', 'color-on-media-muted', 'color-scrim-strong'])(
+  "leaves --%s to thunder-core's stylesheet",
+  (name) => {
+    expect(overrides).not.toMatch(new RegExp(`--${name}\\s*:`))
+  }
+)
 
 describe.each(THEMES)('tile text over the image in %s', (theme) => {
   const declarations = overlayDeclarations(theme)

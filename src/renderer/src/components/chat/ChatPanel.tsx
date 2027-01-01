@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Spinner } from "react-bootstrap";
 import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-core";
 import {
@@ -40,8 +40,17 @@ function refreshSession(): Promise<void> {
 const RUNNING_QUERY = "Running catalogue query…";
 const THINKING = "Thinking…";
 
-/** The drawer focuses the composer on open. */
-export const COMPOSER_INPUT_ID = "chat-question";
+/** What the drawer can ask of the panel it opens. */
+export type ChatPanelHandle = {
+  takeFocus: () => void;
+};
+
+interface ChatPanelProps {
+  expandable?: boolean;
+  ref?: Ref<ChatPanelHandle>;
+}
+
+const COMPOSER_INPUT_ID = "chat-question";
 
 /** The half-typed question outlives the drawer, which unmounts on close. */
 const DRAFT_STORAGE_KEY = "thunder_chat_draft";
@@ -243,7 +252,7 @@ function ChatGreeting({
  * the overlay has somewhere to draw. Off by default — `ChatPanel` renders
  * outside the drawer too, and an overlay there would cover the page.
  */
-export default function ChatPanel({ expandable = false }: { expandable?: boolean } = {}) {
+export default function ChatPanel({ expandable = false, ref }: ChatPanelProps) {
   const { turns, isEmpty, status, usage, model, greeting, ask, retry, cancel, clear } =
     useChat();
   const [draft, setDraft] = useState(loadDraft);
@@ -291,18 +300,25 @@ export default function ChatPanel({ expandable = false }: { expandable?: boolean
     composer?.setSelectionRange(composer.value.length, composer.value.length);
   }, [draft]);
 
-  // Leaving the form unmounts the button that held the focus. Clear closes it
-  // too, but keeps its own focus. A disabled composer cannot take focus, so
-  // during a running turn the pill gets it.
-  useEffect(() => {
-    if (isFormOpen || !returnFocusRef.current) return;
-    returnFocusRef.current = false;
+  // A disabled composer cannot take focus, so during a running turn the pill
+  // gets it.
+  const takeFocus = useCallback(() => {
     const composer = composerRef.current;
     if (composer === null) return;
     composer.setSelectionRange(composer.value.length, composer.value.length);
     if (composer.disabled) pillRef.current?.focus();
     else composer.focus();
-  }, [isFormOpen]);
+  }, []);
+
+  useImperativeHandle(ref, () => ({ takeFocus }), [takeFocus]);
+
+  // Leaving the form unmounts the button that held the focus. Clear closes it
+  // too, but keeps its own focus.
+  useEffect(() => {
+    if (isFormOpen || !returnFocusRef.current) return;
+    returnFocusRef.current = false;
+    takeFocus();
+  }, [isFormOpen, takeFocus]);
 
   function writeDraft(text: string): void {
     setDraft(text);

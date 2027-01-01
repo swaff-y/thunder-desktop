@@ -191,6 +191,36 @@ describe("ChatDrawer", () => {
     expect(composer().selectionStart).toBe("who is pop".length);
   });
 
+  // TD-155: a running turn disables the composer, and a disabled field cannot
+  // take the focus.
+  it("keeps the keyboard in the dialog when it is opened during a running turn", async () => {
+    const user = userEvent.setup();
+    renderDrawer(vi.fn(() => new Promise<never>(() => {})));
+
+    await user.click(trigger());
+    await user.type(composer(), "who is popular?{Enter}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(trigger()).toHaveFocus();
+    await user.click(trigger());
+
+    const pill = screen.getByRole("button", { name: "Record Update" });
+    expect(composer()).toBeDisabled();
+    expect(pill).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Clear" })).toHaveFocus();
+
+    await user.tab();
+    expect(pill).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Stop" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Widen" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(trigger()).toHaveFocus();
+  });
+
   it("keeps the conversation when it is reopened", async () => {
     const user = userEvent.setup();
     renderDrawer(vi.fn(async () => answer("Nick Cage")));

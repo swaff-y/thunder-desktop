@@ -142,8 +142,8 @@ describe("VideoPlayer", () => {
     expect(video?.getAttribute("src")).toBe("https://s3.test/a");
     expect(video?.autoplay).toBe(true);
 
-    // The rehearsal's load is forgotten: counted as a swap, it would hold this
-    // first refresh back for the swap interval.
+    // Were the rehearsal's load remembered, the real load would count as a swap
+    // and hold this refresh back for the swap interval.
     fetchMediaUrl.mockResolvedValue(response("https://s3.test/b"));
     await refresh(client);
     await vi.waitFor(() => expect(video?.getAttribute("src")).toBe("https://s3.test/b"));

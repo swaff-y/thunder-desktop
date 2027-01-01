@@ -149,9 +149,10 @@ export function useLeasedVideoSource(
   }, [videoRef, isEnabled, dispatch]);
 
   // Removing the element does not close its media request, so unmounting tears
-  // it down, whichever way the viewer left. The element is captured because React has cleared
-  // `videoRef` by the time this cleanup runs. The state starts over because
-  // StrictMode runs this cleanup and then loads the same element afresh.
+  // it down, whichever way the viewer left. The element is captured because
+  // React has cleared `videoRef` by the time this cleanup runs. The state starts
+  // over because StrictMode runs this cleanup and then loads the same element
+  // afresh.
   useEffect(() => {
     const video = videoRef.current;
     return () => {

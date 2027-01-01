@@ -107,11 +107,10 @@ export function nextLeasedSource(source: LeasedSource, event: LeasedSourceEvent)
       };
     }
     case "resumeRead": {
-      if (!source.awaitingResume) return { source, commands: [] };
-      const cleared = { ...source, awaitingResume: false };
-      if (source.stopped) return { source: { ...cleared, waitingUrl: null }, commands: [] };
+      if (!source.awaitingResume || source.stopped) return { source, commands: [] };
       const resumed = {
-        ...cleared,
+        ...source,
+        awaitingResume: false,
         pending: event.time === null ? source.pending : { time: event.time, paused: false },
       };
       if (source.waitingUrl === null) return { source: resumed, commands: [] };
@@ -166,7 +165,7 @@ export function nextLeasedSource(source: LeasedSource, event: LeasedSourceEvent)
     }
     case "fault": {
       const release: LeasedSourceCommand = { type: "releaseFrame" };
-      if (source.stopped || source.awaitingResume) return { source, commands: [release] };
+      if (source.stopped) return { source, commands: [release] };
       // The fault is on the old URL, and a fresh one is already waiting.
       if (source.waitingUrl !== null) return withFirst(release, recover(source));
       if (!event.leaseEnabled) return { source, commands: [release, { type: "showFault" }] };

@@ -23,8 +23,8 @@ interface VideoPlayerProps {
   controls?: boolean;
   /**
    * Start at the position saved on this device for the record, and save it as
-   * the viewer watches, pauses, leaves or quits. Off for a glanceable cell:
-   * MultiWatch is not a place the viewer left off.
+   * the viewer watches, pauses, leaves or quits. Off for a glanceable cell.
+   * Fixed for the player's lifetime, as `recordId` is.
    */
   resumable?: boolean;
   ref?: Ref<VideoPlayerHandle>;

@@ -4,34 +4,60 @@ import {
   type PlaybackPositionStore,
 } from "@swaff-y/thunder-core/headless";
 
+/**
+ * The user whose positions this device holds. Kept in storage and not only in
+ * memory because every window shares it: a sign-out in one must stop a player
+ * in another from saving.
+ */
+const OWNER_KEY = "thunder_playback_owner";
+
+/** This window's signed-in user. */
+let viewer: string | null = null;
+
+function ownsPositions(): boolean {
+  return viewer !== null && window.localStorage.getItem(OWNER_KEY) === viewer;
+}
+
 // `window.localStorage` itself throws when storage is blocked, so it is read
 // inside each call, where the store swallows the error.
 const storage: ChatStorage = {
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
+  getItem: (key) => (ownsPositions() ? window.localStorage.getItem(key) : null),
+  setItem: (key, value) => {
+    if (ownsPositions()) window.localStorage.setItem(key, value);
+  },
   removeItem: (key) => window.localStorage.removeItem(key),
 };
 
 const store = createPlaybackPositionStore(storage);
 
-// A mounted player saves as it unmounts, which is after the session ended and
-// the positions were cleared. Saves are refused until the next sign-in, so
-// that last one cannot put a position back.
-let sessionEnded = false;
-
 /** One store for the app: it runs its calls in order, so none is lost. */
-export const playbackPositions: Pick<PlaybackPositionStore, "save" | "resumeAt"> = {
-  resumeAt: store.resumeAt,
-  save: (recordId, at) => (sessionEnded ? Promise.resolve() : store.save(recordId, at)),
-};
+export const playbackPositions: Pick<PlaybackPositionStore, "save" | "resumeAt"> = store;
 
-/** Call wherever a session ends: the positions show what its user watched. */
+/** Call when a user is signed in. Positions another user left are erased. */
+export function startPlaybackHistory(userId: string): void {
+  viewer = userId;
+  if (setOwner(userId)) void store.clear();
+}
+
+/**
+ * Call wherever a session ends: the positions show what its user watched. A
+ * mounted player still saves as it unmounts, and that save is refused because
+ * the positions no longer have an owner.
+ */
 export function endPlaybackHistory(): Promise<void> {
-  sessionEnded = true;
+  viewer = null;
+  setOwner(null);
   return store.clear();
 }
 
-/** Call at sign-in. */
-export function startPlaybackHistory(): void {
-  sessionEnded = false;
+/** Whether the owner changed. Blocked storage holds no positions, so it has no owner to change. */
+function setOwner(userId: string | null): boolean {
+  try {
+    if (window.localStorage.getItem(OWNER_KEY) === userId) return false;
+    if (userId === null) window.localStorage.removeItem(OWNER_KEY);
+    else window.localStorage.setItem(OWNER_KEY, userId);
+    return true;
+  } catch {
+    return false;
+  }
 }

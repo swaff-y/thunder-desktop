@@ -429,7 +429,7 @@ describe("saved playback positions", () => {
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    startPlaybackHistory();
+    startPlaybackHistory("user-1");
     await seed();
   });
 
@@ -458,6 +458,12 @@ describe("saved playback positions", () => {
     await waitFor(() => expect(screen.getByText("signed out")).toBeInTheDocument());
     expect(container.querySelector("video")).toBeNull();
     await waitFor(async () => expect(await saved()).toBeNull());
+  });
+
+  it("are erased when the boot finds no session it can read", async () => {
+    stored = null;
+    await boot();
+    expect(await saved()).toBeNull();
   });
 
   it("are saved again after the next sign-in", async () => {

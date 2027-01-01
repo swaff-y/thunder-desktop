@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import VideoPlayer, { type VideoPlayerHandle } from "../VideoPlayer";
 import { POSITION_SAVE_INTERVAL_MS } from "../../../hooks/useLeasedVideoSource";
-import { playbackPositions } from "../../../api/playbackPositions";
+import { playbackPositions, startPlaybackHistory } from "../../../api/playbackPositions";
 
 const fetchMediaUrl = vi.fn();
 
@@ -45,6 +45,10 @@ function mount(options: { resumable?: boolean; id?: string; strict?: boolean } =
       state.time = value;
     },
   });
+  // As in Chromium: tearing the element down resets its position.
+  video.load = () => {
+    state.time = 0;
+  };
   Object.defineProperty(video, "duration", { configurable: true, value: DURATION });
   Object.defineProperty(video, "readyState", { configurable: true, value: 4 });
   return { video, state, ref, view };
@@ -69,6 +73,7 @@ describe("VideoPlayer resuming", () => {
 
   beforeEach(() => {
     localStorage.clear();
+    startPlaybackHistory("user-1");
     play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
@@ -200,6 +205,7 @@ describe("VideoPlayer resuming", () => {
   });
 
   it("starts a video watched to the end from the beginning", async () => {
+    await playbackPositions.save("rec-1", { position: 300, duration: DURATION });
     const { video, state } = mount();
     await loaded(video);
     state.time = DURATION - 10;

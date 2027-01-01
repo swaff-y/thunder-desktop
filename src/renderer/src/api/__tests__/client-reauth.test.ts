@@ -208,7 +208,7 @@ describe("401 interceptor", () => {
       playbackPositions.save("rec-1", { position, duration: 600 });
 
     beforeEach(async () => {
-      startPlaybackHistory();
+      startPlaybackHistory("user-1");
       await save(120);
       plan = ["401"];
     });

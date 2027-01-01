@@ -21,6 +21,7 @@
 import axios from "axios";
 import { API_URL } from "../config/env";
 import { setCachedCreds } from "./client";
+import { endPlaybackHistory } from "./playbackPositions";
 import { HALO_APP, refusalMessage } from "../../../shared/halo-app";
 import type { LoginResponse, RefreshResponse } from "../types";
 
@@ -97,6 +98,16 @@ export function clearSessionEndedNotice(): void {
  */
 export function noteSessionEnded(error: unknown): void {
   pendingNotice = signInRefusal(error);
+}
+
+/**
+ * Deletes what a session leaves on this device: its credentials and the
+ * positions that show what its user watched. The one way to delete either,
+ * so that no path that ends a session can forget the other.
+ */
+export async function clearStoredSession(): Promise<void> {
+  void endPlaybackHistory();
+  await window.thunder?.auth.clear();
 }
 
 export async function reauthenticate(): Promise<FreshCreds> {

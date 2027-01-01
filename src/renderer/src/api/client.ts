@@ -1,7 +1,6 @@
 import axios from "axios";
 import { API_URL } from "../config/env";
-import { isSessionEnded, noteSessionEnded, reauthenticate } from "./auth";
-import { endPlaybackHistory } from "./playbackPositions";
+import { clearStoredSession, isSessionEnded, noteSessionEnded, reauthenticate } from "./auth";
 
 interface CachedCreds {
   token: string;
@@ -63,9 +62,8 @@ interface RetriedConfig {
  */
 async function endSession(): Promise<void> {
   isRedirectingToLogin = true;
-  void endPlaybackHistory();
   try {
-    await window.thunder?.auth.clear();
+    await clearStoredSession();
   } catch {
     // ignore — IPC may be unavailable mid-shutdown
   }

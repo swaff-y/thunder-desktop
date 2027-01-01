@@ -377,21 +377,14 @@ describe("nextLeasedSource, resuming a saved position", () => {
     expect(run(events).commands).toEqual([]);
   });
 
-  it("does not load on a recovery or a fault before the position is known", () => {
+  it("does not load on a recovery before the position is known", () => {
     expect(run([...urlFirst, { type: "recoverRequested" }]).commands).toEqual([]);
-    expect(
-      run([...urlFirst, { type: "fault", currentTime: 0, leaseEnabled: true }]).commands
-    ).toEqual([{ type: "releaseFrame" }]);
   });
 
   it("lets stop win over a late position", () => {
-    const { source, commands } = run([
-      ...urlFirst,
-      { type: "stop" },
-      { type: "resumeRead", time: 120 },
-    ]);
-    expect(commands).toEqual([]);
-    expect(source.waitingUrl).toBeNull();
+    expect(
+      run([...urlFirst, { type: "stop" }, { type: "resumeRead", time: 120 }]).commands
+    ).toEqual([]);
   });
 
   it("ignores a second position", () => {

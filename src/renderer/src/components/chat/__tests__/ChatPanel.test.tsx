@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import {
@@ -746,6 +746,50 @@ describe("ChatPanel composer", () => {
     await user.keyboard("{ArrowUp}");
 
     expect(composer()).toHaveValue("top\nbottom");
+  });
+
+  it.each([
+    ["while composing", { isComposing: true }],
+    ["when composition ends before the key press", { keyCode: 229 }],
+  ])("keeps the draft on the Enter that confirms characters %s", async (_when, composing) => {
+    const user = userEvent.setup();
+    const send = vi.fn<ChatSend>(async () => answer("Nick Cage"));
+    renderPanel(send);
+
+    await user.type(composer(), "人気の俳優は");
+    fireEvent.keyDown(composer(), { key: "Enter", ...composing });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(composer()).toHaveValue("人気の俳優は");
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0][0]).toBe("人気の俳優は");
+  });
+
+  it("leaves the draft alone on Up while composing", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("Nick Cage")));
+
+    await askQuestion(user, "first");
+    await user.type(composer(), "にほん");
+    fireEvent.keyDown(composer(), { key: "ArrowUp", isComposing: true });
+
+    expect(composer()).toHaveValue("にほん");
+  });
+
+  it("leaves a recalled question alone on Down while composing", async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn(async () => answer("Nick Cage")));
+
+    await askQuestion(user, "first");
+    await user.click(composer());
+    await user.keyboard("half typed{ArrowUp}");
+    expect(composer()).toHaveValue("first");
+    fireEvent.keyDown(composer(), { key: "ArrowDown", isComposing: true });
+
+    expect(composer()).toHaveValue("first");
   });
 
   it("gives a half-typed question back when the panel is mounted again", async () => {

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { Spinner } from "react-bootstrap";
 import type { ChatAction, ChatStatus, Greeting } from "@swaff-y/thunder-core";
 import {
@@ -51,6 +59,11 @@ export interface ChatPanelHandle {
 interface ChatPanelProps {
   expandable?: boolean;
   ref?: Ref<ChatPanelHandle>;
+}
+
+/** Chromium drops the focus to the page body when its control is either. */
+function isRemovedOrDisabled(control: Element): boolean {
+  return !control.isConnected || control.matches(":disabled");
 }
 
 /**
@@ -238,10 +251,14 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   const [expanded, setExpanded] = useState<ChatAction | null>(null);
   const [recordUpdate, setRecordUpdate] = useState<RecordUpdateFields>(EMPTY_RECORD_UPDATE);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLOListElement>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef(false);
+  const lastFocusedRef = useRef<Element | null>(null);
+  const standInRef = useRef<Element | null>(null);
 
   const isPending = status.state !== "idle";
   const lastAnswer = turns.at(-1)?.answer;
@@ -269,9 +286,20 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   }, [turns]);
 
   // A disabled composer cannot take focus, so during a running turn the pill
-  // gets it.
+  // gets it, and holds it for the composer until the turn ends.
   const takeFocus = useCallback(() => {
-    if (!composerRef.current?.focus()) pillRef.current?.focus();
+    const composer = composerRef.current;
+    // The form stands in the composer's place and holds no ref of its own, so
+    // this leans on thunder-core's class: check it when thunder-core is bumped.
+    if (composer === null) {
+      panelRef.current?.querySelector<HTMLElement>(".record-update-input")?.focus();
+      return;
+    }
+    // As a turn starts, the field just disabled is still the active element,
+    // and focus() then reports success.
+    const hasFocus = composer.focus() && !document.activeElement?.matches(":disabled");
+    if (!hasFocus) pillRef.current?.focus();
+    standInRef.current = hasFocus ? null : pillRef.current;
   }, []);
 
   useImperativeHandle(ref, () => ({ takeFocus }), [takeFocus]);
@@ -283,6 +311,36 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
     returnFocusRef.current = false;
     takeFocus();
   }, [isFormOpen, takeFocus]);
+
+  // TD-160: a turn disables or removes controls as it starts and as it ends.
+  // The focus moves only if it was on one of them, or is still on the
+  // stand-in; anywhere else is where the user put it. Retry after an expired
+  // session is disabled before its turn starts, while it signs in again.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const control = active === document.body ? lastFocusedRef.current : active;
+    if (control === null) return;
+    if (control === standInRef.current || isRemovedOrDisabled(control)) takeFocus();
+  }, [isPending, isSigningIn, takeFocus]);
+
+  function handleFocus(event: React.FocusEvent<HTMLDivElement>): void {
+    lastFocusedRef.current = event.target;
+  }
+
+  // A control that loses the focus while it still works was left by the user,
+  // for instance to select an answer's text. The window losing the focus is
+  // not that: the control is still the active element.
+  function handleBlur(event: React.FocusEvent<HTMLDivElement>): void {
+    if (document.activeElement === event.target || isRemovedOrDisabled(event.target)) return;
+    lastFocusedRef.current = null;
+    standInRef.current = null;
+  }
+
+  // Pressing Stop is not moving the focus away: the composer still gets it.
+  function handleStop(): void {
+    standInRef.current = document.activeElement;
+    cancel();
+  }
 
   function askQuestion(question: string): void {
     void ask(question);
@@ -318,6 +376,15 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
     handleLeaveForm();
   }
 
+  async function handleReauthenticate(): Promise<void> {
+    setIsSigningIn(true);
+    try {
+      await refreshSession();
+    } finally {
+      setIsSigningIn(false);
+    }
+  }
+
   function handleRetry(turn: ChatTurn): void {
     void retry(turn.id);
   }
@@ -328,7 +395,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   const covered = expanded !== null;
 
   return (
-    <div className="chat-panel">
+    <div className="chat-panel" ref={panelRef} onFocus={handleFocus} onBlur={handleBlur}>
       <header className="chat-header" inert={covered}>
         <button type="button" className={PILL_BUTTON} onClick={handleClear}>
           Clear
@@ -369,7 +436,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
                 error={turn.error}
                 message={turn.message}
                 onRetry={() => handleRetry(turn)}
-                onReauthenticate={refreshSession}
+                onReauthenticate={handleReauthenticate}
               />
             )}
           </li>
@@ -413,7 +480,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
           draft={draft}
           isPending={isPending}
           onAsk={askQuestion}
-          onStop={cancel}
+          onStop={handleStop}
           inert={covered}
         />
       )}

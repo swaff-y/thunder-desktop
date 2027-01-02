@@ -61,7 +61,7 @@ interface ChatPanelProps {
   ref?: Ref<ChatPanelHandle>;
 }
 
-/** Chromium drops the focus to the page body when its control is either. */
+/** Chromium drops the focus to the page body when its control is removed or disabled. */
 function isRemovedOrDisabled(control: Element): boolean {
   return !control.isConnected || control.matches(":disabled");
 }
@@ -258,7 +258,8 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   const pillRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef(false);
   const lastFocusedRef = useRef<Element | null>(null);
-  const standInRef = useRef<Element | null>(null);
+  /** The control whose focus the composer gets when the turn ends. */
+  const heldForComposerRef = useRef<Element | null>(null);
 
   const isPending = status.state !== "idle";
   const lastAnswer = turns.at(-1)?.answer;
@@ -295,11 +296,11 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
       panelRef.current?.querySelector<HTMLElement>(".record-update-input")?.focus();
       return;
     }
-    // As a turn starts, the field just disabled is still the active element,
-    // and focus() then reports success.
+    // focus() reports success if the field is still the active element when it
+    // is disabled. Chromium has moved the focus off it by then; jsdom does not.
     const hasFocus = composer.focus() && !document.activeElement?.matches(":disabled");
     if (!hasFocus) pillRef.current?.focus();
-    standInRef.current = hasFocus ? null : pillRef.current;
+    heldForComposerRef.current = hasFocus ? null : pillRef.current;
   }, []);
 
   useImperativeHandle(ref, () => ({ takeFocus }), [takeFocus]);
@@ -313,15 +314,16 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   }, [isFormOpen, takeFocus]);
 
   // TD-160: a turn disables or removes controls as it starts and as it ends.
-  // The focus moves only if it was on one of them, or is still on the
-  // stand-in; anywhere else is where the user put it. Retry after an expired
-  // session is disabled before its turn starts, while it signs in again.
+  // The focus moves only if it was on one of them, or is still on the one
+  // holding it for the composer; anywhere else is where the user put it.
+  // Retry after an expired session is disabled before its turn starts, while
+  // it signs in again, and Retry during another turn changes only `turns`.
   useLayoutEffect(() => {
     const active = document.activeElement;
     const control = active === document.body ? lastFocusedRef.current : active;
     if (control === null) return;
-    if (control === standInRef.current || isRemovedOrDisabled(control)) takeFocus();
-  }, [isPending, isSigningIn, takeFocus]);
+    if (control === heldForComposerRef.current || isRemovedOrDisabled(control)) takeFocus();
+  }, [turns, isPending, isSigningIn, takeFocus]);
 
   function handleFocus(event: React.FocusEvent<HTMLDivElement>): void {
     lastFocusedRef.current = event.target;
@@ -333,12 +335,12 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   function handleBlur(event: React.FocusEvent<HTMLDivElement>): void {
     if (document.activeElement === event.target || isRemovedOrDisabled(event.target)) return;
     lastFocusedRef.current = null;
-    standInRef.current = null;
+    heldForComposerRef.current = null;
   }
 
   // Pressing Stop is not moving the focus away: the composer still gets it.
   function handleStop(): void {
-    standInRef.current = document.activeElement;
+    heldForComposerRef.current = document.activeElement;
     cancel();
   }
 

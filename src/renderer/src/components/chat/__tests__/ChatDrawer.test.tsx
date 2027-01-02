@@ -316,11 +316,15 @@ describe("ChatDrawer: the focus through a turn", () => {
   /**
    * Chromium takes the focus off a control soon after it is disabled; jsdom
    * leaves it there. Without this, a test would pass on a focus that the app
-   * has already lost to the page body.
+   * has already lost to the page body. jsdom ignores blur() on a disabled
+   * control unless it has a tabindex.
    */
   function dropFocusFromDisabled(): void {
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused.matches(":disabled")) focused.blur();
+    if (!(focused instanceof HTMLElement) || !focused.matches(":disabled")) return;
+    focused.tabIndex = -1;
+    focused.blur();
+    focused.removeAttribute("tabindex");
   }
 
   function failure(error: ChatErrorKind): ChatAskResult {
@@ -336,6 +340,14 @@ describe("ChatDrawer: the focus through a turn", () => {
       dropFocusFromDisabled();
     }
     return { send, settle };
+  }
+
+  async function openDrawer() {
+    const user = userEvent.setup();
+    const { send, settle } = heldSend();
+    renderDrawer(send);
+    await user.click(trigger());
+    return { user, send, settle };
   }
 
   function button(name: string): HTMLElement {
@@ -358,19 +370,27 @@ describe("ChatDrawer: the focus through a turn", () => {
     { way: "the send button", ask: sendByButton },
   ];
 
+  async function stopByKeyboard(user: UserEvent): Promise<void> {
+    button("Stop").focus();
+    await user.keyboard("{Enter}");
+  }
+
+  const WAYS_TO_STOP = [
+    { way: "a click", stop: (user: UserEvent) => user.click(button("Stop")) },
+    { way: "the keyboard", stop: stopByKeyboard },
+  ];
+
   it.each(WAYS_TO_SEND)("keeps Tab in the dialog after sending with $way", async ({ ask }) => {
-    const user = userEvent.setup();
-    renderDrawer(heldSend().send);
-    await user.click(trigger());
+    const { user } = await openDrawer();
 
     await ask(user);
 
     expect(composer()).toBeDisabled();
-    expect(drawer()).toContainElement(document.activeElement as HTMLElement);
+    expect(drawer().contains(document.activeElement)).toBe(true);
     for (const shift of [false, true]) {
       for (let press = 0; press < 6; press += 1) {
         await user.tab({ shift });
-        expect(drawer()).toContainElement(document.activeElement as HTMLElement);
+        expect(drawer().contains(document.activeElement)).toBe(true);
       }
     }
   });
@@ -380,10 +400,7 @@ describe("ChatDrawer: the focus through a turn", () => {
       { outcome: "is answered", result: answer("Nick Cage") },
       { outcome: "fails", result: failure("unreachable") },
     ])("$outcome, gives the composer the focus back", async ({ result }) => {
-      const user = userEvent.setup();
-      const { send, settle } = heldSend();
-      renderDrawer(send);
-      await user.click(trigger());
+      const { user, settle } = await openDrawer();
       await ask(user);
 
       await settle(result);
@@ -391,27 +408,18 @@ describe("ChatDrawer: the focus through a turn", () => {
       expect(composer()).toHaveFocus();
     });
 
-    it.each(["click", "keyboard"])("is stopped by %s, gives the composer the focus back", async (by) => {
-      const user = userEvent.setup();
-      renderDrawer(heldSend().send);
-      await user.click(trigger());
+    it.each(WAYS_TO_STOP)("is stopped by $way, gives the composer the focus back", async ({ stop }) => {
+      const { user } = await openDrawer();
       await ask(user);
 
-      if (by === "click") await user.click(button("Stop"));
-      else {
-        button("Stop").focus();
-        await user.keyboard("{Enter}");
-      }
+      await stop(user);
       dropFocusFromDisabled();
 
       expect(composer()).toHaveFocus();
     });
 
     it("ends, leaves the focus on the control the user moved it to", async () => {
-      const user = userEvent.setup();
-      const { send, settle } = heldSend();
-      renderDrawer(send);
-      await user.click(trigger());
+      const { user, settle } = await openDrawer();
       await ask(user);
 
       button("Clear").focus();
@@ -423,10 +431,7 @@ describe("ChatDrawer: the focus through a turn", () => {
     // A click on plain text puts the focus on the body: the user may be
     // selecting an answer to copy, which a focused composer would undo.
     it("ends, leaves the focus alone if the user clicked the transcript", async () => {
-      const user = userEvent.setup();
-      const { send, settle } = heldSend();
-      renderDrawer(send);
-      await user.click(trigger());
+      const { user, settle } = await openDrawer();
       await ask(user);
 
       await user.click(transcript().getByText("who is popular?"));
@@ -437,10 +442,7 @@ describe("ChatDrawer: the focus through a turn", () => {
   });
 
   it("gives the composer the focus back when the turn's end takes Stop from under the user", async () => {
-    const user = userEvent.setup();
-    const { send, settle } = heldSend();
-    renderDrawer(send);
-    await user.click(trigger());
+    const { user, settle } = await openDrawer();
     await sendByEnter(user);
     await user.tab();
     expect(button("Stop")).toHaveFocus();
@@ -451,10 +453,7 @@ describe("ChatDrawer: the focus through a turn", () => {
   });
 
   it("gives the composer the focus when a turn it was reopened during ends", async () => {
-    const user = userEvent.setup();
-    const { send, settle } = heldSend();
-    renderDrawer(send);
-    await user.click(trigger());
+    const { user, settle } = await openDrawer();
     await sendByEnter(user);
     await user.click(button("Close"));
     await user.click(trigger());
@@ -489,10 +488,7 @@ describe("ChatDrawer: the focus through a turn", () => {
   });
 
   it("keeps the focus in the dialog when Retry starts the turn", async () => {
-    const user = userEvent.setup();
-    const { send, settle } = heldSend();
-    renderDrawer(send);
-    await user.click(trigger());
+    const { user, settle } = await openDrawer();
     await sendByEnter(user);
     await settle(failure("unreachable"));
 
@@ -504,11 +500,20 @@ describe("ChatDrawer: the focus through a turn", () => {
     expect(composer()).toHaveFocus();
   });
 
+  it("keeps the focus in the dialog when Retry is pressed during another turn", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await settle(failure("unreachable"));
+    await sendByEnter(user);
+
+    await user.click(button("Retry"));
+    dropFocusFromDisabled();
+
+    expect(button("Record Update")).toHaveFocus();
+  });
+
   it("puts the focus in the open Record Update form when Retry starts the turn", async () => {
-    const user = userEvent.setup();
-    const { send, settle } = heldSend();
-    renderDrawer(send);
-    await user.click(trigger());
+    const { user, settle } = await openDrawer();
     await sendByEnter(user);
     await settle(failure("unreachable"));
     await user.click(button("Record Update"));
@@ -549,10 +554,7 @@ describe("ChatDrawer: the focus through a turn", () => {
   });
 
   it("leaves the focus on Record Update if the user came back to it", async () => {
-    const user = userEvent.setup();
-    const { send, settle } = heldSend();
-    renderDrawer(send);
-    await user.click(trigger());
+    const { user, settle } = await openDrawer();
     await sendByEnter(user);
 
     await user.tab();
@@ -563,9 +565,7 @@ describe("ChatDrawer: the focus through a turn", () => {
   });
 
   it("gives the composer the focus when Stop is pressed with a draft waiting", async () => {
-    const user = userEvent.setup();
-    renderDrawer(heldSend().send);
-    await user.click(trigger());
+    const { user } = await openDrawer();
     await sendByEnter(user);
     await user.click(button("Record Update"));
     await user.type(screen.getByLabelText("Name"), "Alien");

@@ -5,15 +5,18 @@ import {
   EMPTY_RECORD_UPDATE,
   formatUsageSummary,
   useChat,
+  useComposerDraft,
   type ChatTurn,
   type RecordUpdateFields,
 } from "@swaff-y/thunder-core";
 import {
   ActionCardChart,
   ActionCardWebImages,
+  ChatComposer,
   ChatError,
   ChatMarkdown,
   RecordUpdateForm,
+  type ChatComposerHandle,
 } from "@swaff-y/thunder-core/web";
 import { reauthenticate } from "../../api/auth";
 import ActionOverlay from "./ActionOverlay";
@@ -49,31 +52,6 @@ interface ChatPanelProps {
   expandable?: boolean;
   ref?: Ref<ChatPanelHandle>;
 }
-
-const COMPOSER_INPUT_ID = "chat-question";
-
-/** The half-typed question outlives the drawer, which unmounts on close. */
-const DRAFT_STORAGE_KEY = "thunder_chat_draft";
-
-function loadDraft(): string {
-  return sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? "";
-}
-
-/**
- * `Up` recalls a question only from the top line and `Down` only from the
- * bottom one; anywhere else in a multi-line draft the arrows are the caret's.
- */
-function caretOnFirstLine(field: HTMLTextAreaElement): boolean {
-  return !field.value.slice(0, field.selectionStart).includes("\n");
-}
-
-function caretOnLastLine(field: HTMLTextAreaElement): boolean {
-  return !field.value.slice(field.selectionEnd).includes("\n");
-}
-
-/** A walk back through the questions: `steps` from the newest, and the
- *  draft that was on screen before the walk began. */
-type HistoryWalk = { steps: number; typed: string };
 
 /**
  * The one thing a screen reader is told about a turn: that it is running,
@@ -255,14 +233,13 @@ function ChatGreeting({
 export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): React.JSX.Element {
   const { turns, isEmpty, status, usage, model, greeting, ask, retry, cancel, clear } =
     useChat();
-  const [draft, setDraft] = useState(loadDraft);
-  const [recall, setRecall] = useState<HistoryWalk | null>(null);
+  // The same storage as ChatProvider's, so signing out removes the draft too.
+  const draft = useComposerDraft({ storage: sessionStorage, turns });
   const [expanded, setExpanded] = useState<ChatAction | null>(null);
   const [recordUpdate, setRecordUpdate] = useState<RecordUpdateFields>(EMPTY_RECORD_UPDATE);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const transcriptRef = useRef<HTMLOListElement>(null);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
-  const caretToEndRef = useRef(true);
+  const composerRef = useRef<ChatComposerHandle>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef(false);
 
@@ -291,23 +268,10 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
     if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [turns]);
 
-  // A restored draft, and a recalled question, are text the user did not just
-  // type — the caret has to be put at the end of it for them.
-  useEffect(() => {
-    if (!caretToEndRef.current) return;
-    caretToEndRef.current = false;
-    const composer = composerRef.current;
-    composer?.setSelectionRange(composer.value.length, composer.value.length);
-  }, [draft]);
-
   // A disabled composer cannot take focus, so during a running turn the pill
   // gets it.
   const takeFocus = useCallback(() => {
-    const composer = composerRef.current;
-    if (composer === null) return;
-    composer.setSelectionRange(composer.value.length, composer.value.length);
-    if (composer.disabled) pillRef.current?.focus();
-    else composer.focus();
+    if (!composerRef.current?.focus()) pillRef.current?.focus();
   }, []);
 
   useImperativeHandle(ref, () => ({ takeFocus }), [takeFocus]);
@@ -320,81 +284,18 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
     takeFocus();
   }, [isFormOpen, takeFocus]);
 
-  function writeDraft(text: string): void {
-    setDraft(text);
-    sessionStorage.setItem(DRAFT_STORAGE_KEY, text);
-  }
-
-  /** The one way a question leaves this panel, whether it was typed or
-   *  pressed. A suggestion goes through it as it stands. */
-  function sendQuestion(question: string): void {
-    if (isPending) return;
-    writeDraft("");
-    setRecall(null);
+  function askQuestion(question: string): void {
     void ask(question);
   }
 
-  function submitQuestion(): void {
-    const question = draft.trim();
-    if (!question) return;
-    sendQuestion(question);
-  }
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    submitQuestion();
-  }
-
-  function handleChange(event: React.ChangeEvent<HTMLTextAreaElement>): void {
-    // Typing over a recalled question makes it the user's own draft again,
-    // so the next `Up` starts from the newest question rather than resuming.
-    setRecall(null);
-    writeDraft(event.target.value);
-  }
-
-  // Recalled text is text the user did not type, so the caret is put at the
-  // end of it for them; a null walk is the end of the road back.
-  function showRecalled(text: string, walk: HistoryWalk | null): void {
-    setRecall(walk);
-    caretToEndRef.current = true;
-    writeDraft(text);
-  }
-
-  function recallQuestion(steps: number, typed: string): void {
-    const question = turns.at(-1 - steps)?.question;
-    if (question === undefined) return;
-    showRecalled(question, { steps, typed });
-  }
-
-  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
-    // An input method uses these keys to pick and confirm characters. When
-    // compositionend fires before the keydown, isComposing is already false
-    // but keyCode is still 229.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    // The chat convention, not the textarea's: a bare Enter sends rather than
-    // inserting the newline it would natively, which is Shift+Enter's job.
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      submitQuestion();
-      return;
-    }
-    if (turns.length === 0) return;
-    if (event.key === "ArrowUp" && caretOnFirstLine(event.currentTarget)) {
-      event.preventDefault();
-      recallQuestion(recall === null ? 0 : recall.steps + 1, recall?.typed ?? draft);
-      return;
-    }
-    if (event.key === "ArrowDown" && recall !== null && caretOnLastLine(event.currentTarget)) {
-      event.preventDefault();
-      if (recall.steps === 0) showRecalled(recall.typed, null);
-      else recallQuestion(recall.steps - 1, recall.typed);
-    }
+  function handleSuggestion(suggestion: string): void {
+    draft.clear();
+    askQuestion(suggestion);
   }
 
   function handleClear(): void {
     setExpanded(null);
-    setRecall(null);
-    writeDraft("");
+    draft.clear();
     setRecordUpdate(EMPTY_RECORD_UPDATE);
     setIsFormOpen(false);
     clear();
@@ -412,8 +313,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
 
   // TD-131: the composed block replaces the draft and is not sent.
   function handleRecordUpdateSubmit(text: string): void {
-    setRecall(null);
-    writeDraft(text);
+    draft.set(text);
     setRecordUpdate(EMPTY_RECORD_UPDATE);
     handleLeaveForm();
   }
@@ -477,7 +377,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
       </ol>
 
       {isEmpty && greeting !== null && (
-        <ChatGreeting greeting={greeting} isPending={isPending} onSelect={sendQuestion} />
+        <ChatGreeting greeting={greeting} isPending={isPending} onSelect={handleSuggestion} />
       )}
 
       <p className="visually-hidden" role="status">
@@ -508,31 +408,14 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
           inert={covered}
         />
       ) : (
-        <form className="chat-composer" onSubmit={handleSubmit} inert={covered}>
-          <label className="chat-label" htmlFor={COMPOSER_INPUT_ID}>
-            Ask the catalogue
-          </label>
-          <textarea
-            id={COMPOSER_INPUT_ID}
-            ref={composerRef}
-            className="chat-input"
-            rows={1}
-            autoComplete="off"
-            value={draft}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-            disabled={isPending}
-          />
-          {isPending ? (
-            <button type="button" className="chat-submit" onClick={cancel}>
-              Stop
-            </button>
-          ) : (
-            <button type="submit" className="chat-submit" disabled={!draft.trim()}>
-              Ask
-            </button>
-          )}
-        </form>
+        <ChatComposer
+          ref={composerRef}
+          draft={draft}
+          isPending={isPending}
+          onAsk={askQuestion}
+          onStop={cancel}
+          inert={covered}
+        />
       )}
 
       {/* Covers the transcript and the composer and nothing else — the
@@ -708,58 +591,6 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
            form brings its own padding. */
         .chat-record-toggle:empty {
           padding: 0;
-        }
-        .chat-composer {
-          align-items: flex-end;
-          display: flex;
-          flex: none;
-          gap: var(--space-sm);
-          padding: var(--space-md);
-        }
-        .chat-label {
-          color: var(--color-text-muted);
-          font-size: var(--text-caption);
-          padding-bottom: var(--space-sm);
-        }
-        /* Grows with the draft and stops at six lines, so a long question
-           scrolls inside the composer instead of pushing the drawer past the
-           window. field-sizing does the growing; the single row it starts
-           from is the resting height either way. */
-        .chat-input {
-          background: var(--color-bg-alt);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-xl);
-          color: var(--color-text);
-          field-sizing: content;
-          flex: 1;
-          font-family: inherit;
-          font-size: var(--text-body-sm);
-          line-height: 1.4;
-          max-height: calc(6 * 1.4em + 2 * var(--space-sm));
-          overflow-y: auto;
-          padding: var(--space-sm) var(--space-md);
-          resize: none;
-        }
-        .chat-input:focus {
-          border-color: var(--color-accent);
-          outline: none;
-        }
-        .chat-input:disabled {
-          opacity: 0.6;
-        }
-        .chat-submit {
-          background: var(--color-accent);
-          border: none;
-          border-radius: var(--radius-xl);
-          color: var(--color-text-on-accent);
-          cursor: pointer;
-          font-size: var(--text-body-sm);
-          font-weight: var(--weight-medium);
-          padding: var(--space-sm) var(--space-lg);
-        }
-        .chat-submit:disabled {
-          cursor: default;
-          opacity: 0.5;
         }
       `}</style>
     </div>

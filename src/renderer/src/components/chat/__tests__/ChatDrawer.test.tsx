@@ -1,13 +1,16 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { ChatProvider, type ChatSend } from "@swaff-y/thunder-core";
 import ChatDrawer from "../ChatDrawer";
+import { AuthProvider, useAuth } from "../../../hooks/useAuth";
+import { TabHistoryProvider } from "../../../hooks/useTabHistory";
 import { answer, listAction } from "./fixtures";
 
-vi.mock("../../../api/auth", () => ({
+vi.mock("../../../api/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/auth")>()),
   reauthenticate: vi.fn(async () => ({ token: "t", apiKey: "k" })),
 }));
 
@@ -16,22 +19,23 @@ vi.mock("../useActionImages", () => ({
 }));
 
 /** The drawer as the app wires it: a trigger that owns the open state. */
-function DrawerHost({ send }: { send: ChatSend }): React.JSX.Element {
+function DrawerHost({ send, children }: { send: ChatSend; children?: ReactNode }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <MemoryRouter>
-      <ChatProvider send={send}>
+      <ChatProvider send={send} storage={sessionStorage}>
         <button type="button" onClick={() => setOpen(true)}>
           Ask catalogue
         </button>
+        {children}
         <ChatDrawer open={open} onClose={() => setOpen(false)} />
       </ChatProvider>
     </MemoryRouter>
   );
 }
 
-function renderDrawer(send: ChatSend = vi.fn(async () => answer("unused"))) {
-  return render(<DrawerHost send={send} />);
+function renderDrawer(send: ChatSend = vi.fn(async () => answer("unused")), children?: ReactNode) {
+  return render(<DrawerHost send={send}>{children}</DrawerHost>);
 }
 
 function trigger(): HTMLElement {
@@ -44,6 +48,26 @@ function composer(): HTMLTextAreaElement {
 
 function drawer(): HTMLElement {
   return screen.getByRole("dialog", { name: "Catalogue chat" });
+}
+
+function SignOutButton(): React.JSX.Element {
+  const { logout } = useAuth();
+  return (
+    <button type="button" onClick={() => void logout()}>
+      Sign out
+    </button>
+  );
+}
+
+/** Signing out through the app's own session, which clears the chat with it. */
+function Session(): React.JSX.Element {
+  return (
+    <TabHistoryProvider>
+      <AuthProvider>
+        <SignOutButton />
+      </AuthProvider>
+    </TabHistoryProvider>
+  );
 }
 
 /** The answer also lands in the panel's visually hidden live region. */
@@ -60,6 +84,10 @@ function scrim(container: HTMLElement): Element {
 describe("ChatDrawer", () => {
   beforeEach(() => {
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("stays closed until the trigger is clicked", async () => {
@@ -186,6 +214,33 @@ describe("ChatDrawer", () => {
     expect(composer()).toHaveValue("who is pop");
     expect(composer()).toHaveFocus();
     expect(composer().selectionStart).toBe("who is pop".length);
+  });
+
+  it("has no half-typed question on reopening once it has been sent", async () => {
+    const user = userEvent.setup();
+    renderDrawer(vi.fn(async () => answer("Nick Cage")));
+
+    await user.click(trigger());
+    await user.type(composer(), "who is popular?{Enter}");
+    expect(await transcript().findByText("Nick Cage")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(trigger());
+
+    expect(composer()).toHaveValue("");
+  });
+
+  it("has no half-typed question on reopening after the user signs out", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("thunder", undefined);
+    renderDrawer(undefined, <Session />);
+
+    await user.click(trigger());
+    await user.type(composer(), "who is pop");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(trigger());
+
+    expect(composer()).toHaveValue("");
   });
 
   // TD-155: a running turn disables the composer, and a disabled field cannot

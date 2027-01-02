@@ -86,21 +86,21 @@ const COMMANDS = {
    * React controls the composer, so assigning `.value` is discarded on the
    * next render. The native setter plus a bubbling `input` event is what
    * React's synthetic layer listens for. The setter comes from the element's
-   * own prototype: `#chat-question` is a `<textarea>`, and the
+   * own prototype: `.chat-composer-input` is a `<textarea>`, and the
    * `HTMLInputElement` setter throws `Illegal invocation` on one.
    */
   async ask(...words) {
     const question = words.join(' ')
     const ok = await requirePage().evaluate((q) => {
-      const el = document.querySelector('#chat-question')
+      const el = document.querySelector('.chat-composer-input')
       if (!el) return false
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, q)
       el.dispatchEvent(new Event('input', { bubbles: true }))
-      document.querySelector('.chat-submit')?.click()
+      document.querySelector('.chat-composer-button')?.click()
       return true
     }, question)
     console.log(
-      ok ? `asked: ${question}` : 'ERROR: no #chat-question — chatEnabled off, or not on Home?'
+      ok ? `asked: ${question}` : 'ERROR: no .chat-composer-input — chatEnabled off, or not on Home?'
     )
   },
 

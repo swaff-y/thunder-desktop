@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -439,6 +439,52 @@ describe("ChatDrawer: the focus through a turn", () => {
 
       expect(document.body).toHaveFocus();
     });
+  });
+
+  /** One auto-repeat of a held Enter. Like a browser, it presses a focused
+   *  button unless the keydown was cancelled. */
+  function repeatEnter(): void {
+    const target = document.activeElement ?? document.body;
+    const isAllowed = fireEvent.keyDown(target, { key: "Enter", repeat: true });
+    if (isAllowed && target instanceof HTMLButtonElement) fireEvent.click(target);
+  }
+
+  it("does not press Record Update when the Enter that sent the question is held", async () => {
+    const { user, send } = await openDrawer();
+    await sendByEnter(user);
+    expect(button("Record Update")).toHaveFocus();
+
+    repeatEnter();
+
+    expect(screen.queryByLabelText("Record ID")).not.toBeInTheDocument();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a waiting draft when the Enter that pressed Stop is held", async () => {
+    const { user, send } = await openDrawer();
+    await sendByEnter(user);
+    await user.click(button("Record Update"));
+    await user.type(screen.getByLabelText("Record ID"), "abc");
+    await user.click(button("Submit"));
+
+    await stopByKeyboard(user);
+    expect(composer()).toHaveFocus();
+    repeatEnter();
+
+    expect(composer()).not.toHaveValue("");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a held Enter to the form field it was pressed in", async () => {
+    const { user } = await openDrawer();
+    await user.click(button("Record Update"));
+    const field = drawer().querySelector("textarea");
+    if (field === null) throw new Error("the form has no multi-line field");
+    field.focus();
+
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(true);
   });
 
   it("gives the composer the focus back when the turn's end takes Stop from under the user", async () => {

@@ -260,6 +260,7 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   const lastFocusedRef = useRef<Element | null>(null);
   /** The control whose focus the composer gets when the turn ends. */
   const heldForComposerRef = useRef<Element | null>(null);
+  const enterPressedOnRef = useRef<EventTarget | null>(null);
 
   const isPending = status.state !== "idle";
   const lastAnswer = turns.at(-1)?.answer;
@@ -338,6 +339,19 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
     heldForComposerRef.current = null;
   }
 
+  // The focus can move while Enter is still down. The key's repeats would then
+  // press whatever received it, so they count only where the press began.
+  function handleKeyDownCapture(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== "Enter") return;
+    if (!event.repeat) {
+      enterPressedOnRef.current = event.target;
+      return;
+    }
+    if (event.target === enterPressedOnRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   // Pressing Stop is not moving the focus away: the composer still gets it.
   function handleStop(): void {
     heldForComposerRef.current = document.activeElement;
@@ -397,7 +411,13 @@ export default function ChatPanel({ expandable = false, ref }: ChatPanelProps): 
   const covered = expanded !== null;
 
   return (
-    <div className="chat-panel" ref={panelRef} onFocus={handleFocus} onBlur={handleBlur}>
+    <div
+      className="chat-panel"
+      ref={panelRef}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onKeyDownCapture={handleKeyDownCapture}
+    >
       <header className="chat-header" inert={covered}>
         <button type="button" className={PILL_BUTTON} onClick={handleClear}>
           Clear

@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { ChatProvider, type ChatSend } from "@swaff-y/thunder-core";
+import {
+  ChatProvider,
+  type Capabilities,
+  type ChatAskResult,
+  type ChatErrorKind,
+  type ChatSend,
+} from "@swaff-y/thunder-core";
+import { reauthenticate } from "../../../api/auth";
 import ChatDrawer from "../ChatDrawer";
 import { AuthProvider, useAuth } from "../../../hooks/useAuth";
 import { TabHistoryProvider } from "../../../hooks/useTabHistory";
@@ -19,11 +26,19 @@ vi.mock("../useActionImages", () => ({
 }));
 
 /** The drawer as the app wires it: a trigger that owns the open state. */
-function DrawerHost({ send, children }: { send: ChatSend; children?: ReactNode }): React.JSX.Element {
+function DrawerHost({
+  send,
+  loadCapabilities,
+  children,
+}: {
+  send: ChatSend;
+  loadCapabilities?: () => Promise<Capabilities>;
+  children?: ReactNode;
+}): React.JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <MemoryRouter>
-      <ChatProvider send={send} storage={sessionStorage}>
+      <ChatProvider send={send} loadCapabilities={loadCapabilities} storage={sessionStorage}>
         <button type="button" onClick={() => setOpen(true)}>
           Ask catalogue
         </button>
@@ -286,6 +301,326 @@ describe("ChatDrawer", () => {
 
     expect(transcript().getByText("who is popular?")).toBeInTheDocument();
     expect(transcript().getByText("Nick Cage")).toBeInTheDocument();
+  });
+});
+
+/**
+ * TD-160: a turn disables or removes the control that started it, and the
+ * focus has to stay in the dialog all the same.
+ */
+describe("ChatDrawer: the focus through a turn", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  /**
+   * Chromium takes the focus off a control soon after it is disabled; jsdom
+   * leaves it there. Without this, a test would pass on a focus that the app
+   * has already lost to the page body. jsdom ignores blur() on a disabled
+   * control unless it has a tabindex.
+   */
+  function dropFocusFromDisabled(): void {
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || !focused.matches(":disabled")) return;
+    focused.tabIndex = -1;
+    focused.blur();
+    focused.removeAttribute("tabindex");
+  }
+
+  function failure(error: ChatErrorKind): ChatAskResult {
+    return { ok: false, error, message: "It failed." };
+  }
+
+  /** A `send` whose turns run until the test settles them. */
+  function heldSend() {
+    const settlers: ((result: ChatAskResult) => void)[] = [];
+    const send = vi.fn<ChatSend>(() => new Promise((resolve) => settlers.push(resolve)));
+    async function settle(result: ChatAskResult): Promise<void> {
+      await act(async () => settlers.shift()?.(result));
+      dropFocusFromDisabled();
+    }
+    return { send, settle };
+  }
+
+  async function openDrawer() {
+    const user = userEvent.setup();
+    const { send, settle } = heldSend();
+    renderDrawer(send);
+    await user.click(trigger());
+    return { user, send, settle };
+  }
+
+  function button(name: string): HTMLElement {
+    return screen.getByRole("button", { name });
+  }
+
+  async function sendByEnter(user: UserEvent): Promise<void> {
+    await user.type(composer(), "who is popular?{Enter}");
+    dropFocusFromDisabled();
+  }
+
+  async function sendByButton(user: UserEvent): Promise<void> {
+    await user.type(composer(), "who is popular?");
+    await user.click(button("Ask"));
+    dropFocusFromDisabled();
+  }
+
+  const WAYS_TO_SEND = [
+    { way: "Enter", ask: sendByEnter },
+    { way: "the send button", ask: sendByButton },
+  ];
+
+  async function stopByKeyboard(user: UserEvent): Promise<void> {
+    button("Stop").focus();
+    await user.keyboard("{Enter}");
+  }
+
+  const WAYS_TO_STOP = [
+    { way: "a click", stop: (user: UserEvent) => user.click(button("Stop")) },
+    { way: "the keyboard", stop: stopByKeyboard },
+  ];
+
+  it.each(WAYS_TO_SEND)("keeps Tab in the dialog after sending with $way", async ({ ask }) => {
+    const { user } = await openDrawer();
+
+    await ask(user);
+
+    expect(composer()).toBeDisabled();
+    expect(drawer().contains(document.activeElement)).toBe(true);
+    for (const shift of [false, true]) {
+      for (let press = 0; press < 6; press += 1) {
+        await user.tab({ shift });
+        expect(drawer().contains(document.activeElement)).toBe(true);
+      }
+    }
+  });
+
+  describe.each(WAYS_TO_SEND)("when a turn sent with $way", ({ ask }) => {
+    it.each([
+      { outcome: "is answered", result: answer("Nick Cage") },
+      { outcome: "fails", result: failure("unreachable") },
+    ])("$outcome, gives the composer the focus back", async ({ result }) => {
+      const { user, settle } = await openDrawer();
+      await ask(user);
+
+      await settle(result);
+
+      expect(composer()).toHaveFocus();
+    });
+
+    it.each(WAYS_TO_STOP)("is stopped by $way, gives the composer the focus back", async ({ stop }) => {
+      const { user } = await openDrawer();
+      await ask(user);
+
+      await stop(user);
+      dropFocusFromDisabled();
+
+      expect(composer()).toHaveFocus();
+    });
+
+    it("ends, leaves the focus on the control the user moved it to", async () => {
+      const { user, settle } = await openDrawer();
+      await ask(user);
+
+      button("Clear").focus();
+      await settle(answer("Nick Cage"));
+
+      expect(button("Clear")).toHaveFocus();
+    });
+
+    // A click on plain text puts the focus on the body: the user may be
+    // selecting an answer to copy, which a focused composer would undo.
+    it("ends, leaves the focus alone if the user clicked the transcript", async () => {
+      const { user, settle } = await openDrawer();
+      await ask(user);
+
+      await user.click(transcript().getByText("who is popular?"));
+      await settle(answer("Nick Cage"));
+
+      expect(document.body).toHaveFocus();
+    });
+  });
+
+  /** One auto-repeat of a held Enter. Like a browser, it presses a focused
+   *  button unless the keydown was cancelled. */
+  function repeatEnter(): void {
+    const target = document.activeElement ?? document.body;
+    const isAllowed = fireEvent.keyDown(target, { key: "Enter", repeat: true });
+    if (isAllowed && target instanceof HTMLButtonElement) fireEvent.click(target);
+  }
+
+  it("does not press Record Update when the Enter that sent the question is held", async () => {
+    const { user, send } = await openDrawer();
+    await sendByEnter(user);
+    expect(button("Record Update")).toHaveFocus();
+
+    repeatEnter();
+
+    expect(screen.queryByLabelText("Record ID")).not.toBeInTheDocument();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a waiting draft when the Enter that pressed Stop is held", async () => {
+    const { user, send } = await openDrawer();
+    await sendByEnter(user);
+    await user.click(button("Record Update"));
+    await user.type(screen.getByLabelText("Record ID"), "abc");
+    await user.click(button("Submit"));
+
+    await stopByKeyboard(user);
+    expect(composer()).toHaveFocus();
+    repeatEnter();
+
+    expect(composer()).not.toHaveValue("");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a held Enter to the form field it was pressed in", async () => {
+    const { user } = await openDrawer();
+    await user.click(button("Record Update"));
+    const field = drawer().querySelector("textarea");
+    if (field === null) throw new Error("the form has no multi-line field");
+    field.focus();
+
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(true);
+  });
+
+  it("gives the composer the focus back when the turn's end takes Stop from under the user", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await user.tab();
+    expect(button("Stop")).toHaveFocus();
+
+    await settle(answer("Nick Cage"));
+
+    expect(composer()).toHaveFocus();
+  });
+
+  it("gives the composer the focus when a turn it was reopened during ends", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await user.click(button("Close"));
+    await user.click(trigger());
+
+    await settle(answer("Nick Cage"));
+
+    expect(composer()).toHaveFocus();
+  });
+
+  it("keeps the focus in the dialog when a greeting suggestion starts the turn", async () => {
+    const user = userEvent.setup();
+    const { send, settle } = heldSend();
+    const question = "Who is popular this week?";
+    render(
+      <DrawerHost
+        send={send}
+        loadCapabilities={async () => ({
+          chat_enabled: true,
+          tools: [],
+          greeting: { text: "Hello", suggestions: [question] },
+        })}
+      />
+    );
+    await user.click(trigger());
+
+    await user.click(await screen.findByRole("button", { name: question }));
+    dropFocusFromDisabled();
+    expect(button("Record Update")).toHaveFocus();
+
+    await settle(answer("Nick Cage"));
+    expect(composer()).toHaveFocus();
+  });
+
+  it("keeps the focus in the dialog when Retry starts the turn", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await settle(failure("unreachable"));
+
+    await user.click(button("Retry"));
+    dropFocusFromDisabled();
+    expect(button("Record Update")).toHaveFocus();
+
+    await settle(answer("Nick Cage"));
+    expect(composer()).toHaveFocus();
+  });
+
+  it("keeps the focus in the dialog when Retry is pressed during another turn", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await settle(failure("unreachable"));
+    await sendByEnter(user);
+
+    await user.click(button("Retry"));
+    dropFocusFromDisabled();
+
+    expect(button("Record Update")).toHaveFocus();
+  });
+
+  it("puts the focus in the open Record Update form when Retry starts the turn", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+    await settle(failure("unreachable"));
+    await user.click(button("Record Update"));
+
+    await user.click(button("Retry"));
+    dropFocusFromDisabled();
+    expect(screen.getByLabelText("Record ID")).toHaveFocus();
+
+    await settle(answer("Nick Cage"));
+    expect(screen.getByLabelText("Record ID")).toHaveFocus();
+  });
+
+  // Retry after an expired session is disabled while it signs in again, which
+  // is before the turn starts.
+  it("keeps the focus in the dialog while Retry signs in again", async () => {
+    const user = userEvent.setup();
+    const { send, settle } = heldSend();
+    let finishSignIn = (): void => {};
+    vi.mocked(reauthenticate).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSignIn = () => resolve({ token: "t", apiKey: "k" });
+        })
+    );
+    renderDrawer(send);
+    await user.click(trigger());
+    await sendByEnter(user);
+    await settle(failure("unauthorized"));
+
+    await user.click(button("Retry"));
+    dropFocusFromDisabled();
+    expect(composer()).toHaveFocus();
+
+    await act(async () => finishSignIn());
+    dropFocusFromDisabled();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(button("Record Update")).toHaveFocus();
+  });
+
+  it("leaves the focus on Record Update if the user came back to it", async () => {
+    const { user, settle } = await openDrawer();
+    await sendByEnter(user);
+
+    await user.tab();
+    await user.tab({ shift: true });
+    await settle(answer("Nick Cage"));
+
+    expect(button("Record Update")).toHaveFocus();
+  });
+
+  it("gives the composer the focus when Stop is pressed with a draft waiting", async () => {
+    const { user } = await openDrawer();
+    await sendByEnter(user);
+    await user.click(button("Record Update"));
+    await user.type(screen.getByLabelText("Name"), "Alien");
+    await user.click(button("Submit"));
+
+    await user.click(button("Stop"));
+
+    expect(composer()).toHaveValue("Name:\nAlien");
+    expect(composer()).toHaveFocus();
   });
 });
 

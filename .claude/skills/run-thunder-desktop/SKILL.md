@@ -117,13 +117,13 @@ built app. `npm run dev:prod` points at the prod backend instead of dev.
   screen, a human has to sign in once. Do not log out to "test something" —
   you may not be able to get back in.
 - **The AI chat is hidden unless `chatEnabled` is true** in the dev profile's
-  `thunder-desktop-settings.json`. There is no `#chat-question` to type into
+  `thunder-desktop-settings.json`. There is no `.chat-composer-input` to type into
   otherwise, and `ask` will tell you so.
 - **React owns every text field.** Setting `el.value` is discarded on the next
   render; the native value setter plus a bubbling `input` event is what
   registers. Take the setter from the element's own prototype
   (`Object.getPrototypeOf(el)`): the `HTMLInputElement` setter throws
-  `Illegal invocation` on a `<textarea>` such as `#chat-question`. `ask` does
+  `Illegal invocation` on a `<textarea>` such as `.chat-composer-input`. `ask` does
   this — copy it for any other field.
 - **Answers are markdown, and are rendered** (TD-067). `**4 movies**` comes out
   bold, and a pipe table comes out as a `<table>` — assert on
@@ -141,7 +141,7 @@ built app. `npm run dev:prod` points at the prod backend instead of dev.
 | `ERR_MODULE_NOT_FOUND: playwright-core` | `NODE_PATH` unset, or set after the driver started. Export it in the same shell that launches the driver. |
 | Log looks empty, `grep` says "binary file matches" | You truncated `/tmp/td-driver.log` while the driver held it open. Kill the driver, delete the log, restart. |
 | App launches but a feature is missing from the DOM | Stale `out/renderer`. Run `npm run build` and check the `grep -rlo "chat-panel"` probe above. |
-| `ERROR: no #chat-question` | `chatEnabled` is false in the dev profile, or the app is not on Home. |
+| `ERROR: no .chat-composer-input` | `chatEnabled` is false in the dev profile, or the app is not on Home. |
 | Chat answers `unauthorized` | The stored Halo token expired. A human has to sign in again. |
 | A second driver launches a second app instance | `pkill -f "tail -f /tmp/td-cmds.txt"` and `pkill -f driver.mjs` before restarting. |
 

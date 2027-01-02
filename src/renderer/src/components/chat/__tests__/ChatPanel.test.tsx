@@ -629,12 +629,11 @@ describe("ChatPanel usage summary", () => {
 
 
 /**
- * TD-074: the composer is a textarea, so none of Enter, the arrow keys or a
- * surviving draft come free from the browser — each is asserted here.
+ * TD-161: the composer is thunder-core's, which tests its recall and draft rules
+ * in full. These check that it works inside the panel: its keys, and the turns,
+ * the storage and the Clear that the panel gives it.
  */
 describe("ChatPanel composer", () => {
-  const DRAFT_STORAGE_KEY = "thunder_chat_draft";
-
   beforeEach(() => {
     sessionStorage.clear();
   });
@@ -677,26 +676,7 @@ describe("ChatPanel composer", () => {
     await waitFor(() => expect(saidLines()).toContain("who is popular?\nin 1999"));
   });
 
-  it("walks back through the questions on Up and stops at the oldest", async () => {
-    const user = userEvent.setup();
-    renderPanel(vi.fn(async () => answer("Nick Cage")));
-
-    await askQuestion(user, "first");
-    await askQuestion(user, "second");
-    await askQuestion(user, "third");
-
-    await user.click(composer());
-    await user.keyboard("{ArrowUp}");
-    expect(composer()).toHaveValue("third");
-    await user.keyboard("{ArrowUp}");
-    expect(composer()).toHaveValue("second");
-    await user.keyboard("{ArrowUp}");
-    expect(composer()).toHaveValue("first");
-    await user.keyboard("{ArrowUp}");
-    expect(composer()).toHaveValue("first");
-  });
-
-  it("walks forward on Down and ends on what was typed before the first Up", async () => {
+  it("walks the questions on Up and Down and ends on what was typed", async () => {
     const user = userEvent.setup();
     renderPanel(vi.fn(async () => answer("Nick Cage")));
 
@@ -705,7 +685,9 @@ describe("ChatPanel composer", () => {
 
     await user.click(composer());
     await user.keyboard("half typed");
-    await user.keyboard("{ArrowUp}{ArrowUp}");
+    await user.keyboard("{ArrowUp}");
+    expect(composer()).toHaveValue("second");
+    await user.keyboard("{ArrowUp}");
     expect(composer()).toHaveValue("first");
 
     await user.keyboard("{ArrowDown}");
@@ -715,37 +697,21 @@ describe("ChatPanel composer", () => {
     expect(composer().selectionStart).toBe("half typed".length);
   });
 
-  it("starts the next recall from the newest question once the recalled one is edited", async () => {
+  it.each([
+    ["Shift", { shiftKey: true }],
+    ["Alt", { altKey: true }],
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ])("leaves Up with %s to select or move in the text", async (_modifier, held) => {
     const user = userEvent.setup();
     renderPanel(vi.fn(async () => answer("Nick Cage")));
 
     await askQuestion(user, "first");
-    await askQuestion(user, "second");
+    await user.type(composer(), "half typed");
+    const reachesTheField = fireEvent.keyDown(composer(), { key: "ArrowUp", ...held });
 
-    await user.click(composer());
-    await user.keyboard("{ArrowUp}{ArrowUp}");
-    expect(composer()).toHaveValue("first");
-
-    await user.keyboard("!");
-    expect(composer()).toHaveValue("first!");
-
-    await user.keyboard("{ArrowUp}");
-    expect(composer()).toHaveValue("second");
-  });
-
-  it("leaves the caret alone when Up is pressed below the first line", async () => {
-    const user = userEvent.setup();
-    renderPanel(vi.fn(async () => answer("Nick Cage")));
-
-    await askQuestion(user, "first");
-
-    await user.click(composer());
-    await user.keyboard("top");
-    await user.keyboard("{Shift>}{Enter}{/Shift}");
-    await user.keyboard("bottom");
-    await user.keyboard("{ArrowUp}");
-
-    expect(composer()).toHaveValue("top\nbottom");
+    expect(reachesTheField).toBe(true);
+    expect(composer()).toHaveValue("half typed");
   });
 
   it.each([
@@ -768,37 +734,11 @@ describe("ChatPanel composer", () => {
     expect(send.mock.calls[0][0]).toBe("人気の俳優は");
   });
 
-  it("leaves the draft alone on Up while composing", async () => {
-    const user = userEvent.setup();
-    renderPanel(vi.fn(async () => answer("Nick Cage")));
-
-    await askQuestion(user, "first");
-    await user.type(composer(), "にほん");
-    fireEvent.keyDown(composer(), { key: "ArrowUp", isComposing: true });
-
-    expect(composer()).toHaveValue("にほん");
-  });
-
-  it("leaves a recalled question alone on Down while composing", async () => {
-    const user = userEvent.setup();
-    renderPanel(vi.fn(async () => answer("Nick Cage")));
-
-    await askQuestion(user, "first");
-    await user.click(composer());
-    await user.keyboard("half typed{ArrowUp}");
-    expect(composer()).toHaveValue("first");
-    fireEvent.keyDown(composer(), { key: "ArrowDown", isComposing: true });
-
-    expect(composer()).toHaveValue("first");
-  });
-
   it("gives a half-typed question back when the panel is mounted again", async () => {
     const user = userEvent.setup();
     const { unmount } = renderPanel(vi.fn(async () => answer("unused")));
 
     await user.type(composer(), "half typed");
-    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBe("half typed");
-
     unmount();
     renderPanel(vi.fn(async () => answer("unused")));
 
@@ -808,7 +748,7 @@ describe("ChatPanel composer", () => {
 
   it("empties the composer as well as the transcript on Clear", async () => {
     const user = userEvent.setup();
-    renderPanel(vi.fn(async () => answer("Nick Cage")));
+    const { unmount } = renderPanel(vi.fn(async () => answer("Nick Cage")));
 
     await askQuestion(user, "who is popular?");
     await user.type(composer(), "half typed");
@@ -816,8 +756,11 @@ describe("ChatPanel composer", () => {
     await user.click(screen.getByRole("button", { name: "Clear" }));
 
     expect(composer()).toHaveValue("");
-    expect(sessionStorage.getItem(DRAFT_STORAGE_KEY)).toBe("");
     expect(screen.getByRole("list")).toBeEmptyDOMElement();
+
+    unmount();
+    renderPanel(vi.fn(async () => answer("unused")));
+    expect(composer()).toHaveValue("");
   });
 });
 
@@ -860,7 +803,7 @@ describe("ChatPanel record update", () => {
   it("writes the composed block into the draft on Submit and sends nothing", async () => {
     const user = userEvent.setup();
     const send = vi.fn(async () => answer("unused"));
-    renderPanel(send);
+    const { unmount } = renderPanel(send);
 
     await openForm(user);
     const form = within(recordForm());
@@ -870,10 +813,11 @@ describe("ChatPanel record update", () => {
 
     expect(composer()).toHaveValue("Update record:\nrec_1138\n\nadd male actors:\nTom Skerritt\nJohn Hurt");
     expect(composer()).toHaveFocus();
-    expect(sessionStorage.getItem("thunder_chat_draft")).toBe(
-      "Update record:\nrec_1138\n\nadd male actors:\nTom Skerritt\nJohn Hurt"
-    );
     expect(send).not.toHaveBeenCalled();
+
+    unmount();
+    renderPanel(send);
+    expect(composer()).toHaveValue("Update record:\nrec_1138\n\nadd male actors:\nTom Skerritt\nJohn Hurt");
   });
 
   it("gives the composer back with the caret after a half-typed question", async () => {
@@ -986,6 +930,27 @@ describe("ChatPanel record update", () => {
 
     expect(composer()).toHaveValue("Name:\nAlien");
     expect(screen.getByRole("button", { name: "Record Update" })).toHaveFocus();
+  });
+
+  it("keeps a block submitted during a running turn in the draft after Stop, unsent", async () => {
+    const user = userEvent.setup();
+    const pending = deferredAnswer();
+    const send = vi.fn<ChatSend>(() => pending.promise);
+    renderPanel(send);
+
+    await user.type(composer(), "who is popular?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await openForm(user);
+    await user.type(within(recordForm()).getByLabelText("Name"), "Alien");
+    await user.click(within(recordForm()).getByRole("button", { name: "Submit" }));
+    // A browser redraws Stop as the submit button before the click's default
+    // action runs, and jsdom does not. So the click must cancel that action.
+    const keepsDefaultAction = fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+
+    expect(keepsDefaultAction).toBe(false);
+    expect(screen.getByRole("button", { name: "Ask" })).toBeEnabled();
+    expect(composer()).toHaveValue("Name:\nAlien");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the form by keyboard alone and lands in the composer", async () => {
@@ -1198,6 +1163,17 @@ describe("ChatPanel greeting", () => {
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(send.mock.calls[0]?.[0]).toBe("Who directed Mandy?");
     expect(await within(transcript()).findByText("Mandy")).toBeInTheDocument();
+  });
+
+  it("empties a half-typed question when a suggestion is sent", async () => {
+    const user = userEvent.setup();
+    renderWithGreeting(vi.fn(async () => answer("Mandy")), GREETING);
+
+    await user.type(composer(), "half typed");
+    await user.click(await screen.findByRole("button", { name: "Who directed Mandy?" }));
+
+    expect(await within(transcript()).findByText("Mandy")).toBeInTheDocument();
+    expect(composer()).toHaveValue("");
   });
 
   it("drops the greeting once a turn exists and leaves the transcript alone", async () => {

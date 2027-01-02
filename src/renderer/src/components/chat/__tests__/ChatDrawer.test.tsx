@@ -60,7 +60,7 @@ function SignOutButton(): React.JSX.Element {
 }
 
 /** Signing out through the app's own session, which clears the chat with it. */
-function Session(): React.JSX.Element {
+function SignOutControl(): React.JSX.Element {
   return (
     <TabHistoryProvider>
       <AuthProvider>
@@ -232,7 +232,7 @@ describe("ChatDrawer", () => {
   it("has no half-typed question on reopening after the user signs out", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("thunder", undefined);
-    renderDrawer(undefined, <Session />);
+    renderDrawer(undefined, <SignOutControl />);
 
     await user.click(trigger());
     await user.type(composer(), "who is pop");

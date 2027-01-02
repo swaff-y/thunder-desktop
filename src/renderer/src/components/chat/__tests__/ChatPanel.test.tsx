@@ -629,12 +629,20 @@ describe("ChatPanel usage summary", () => {
 
 
 /**
- * TD-161: the composer is thunder-core's, which tests its own recall and draft
- * rules. These cover what the panel gives it: the turns, the storage and Clear.
+ * TD-161: the composer is thunder-core's, which tests its recall and draft rules
+ * in full. These check that it works inside the panel: its keys, and the turns,
+ * the storage and the Clear that the panel gives it.
  */
 describe("ChatPanel composer", () => {
   beforeEach(() => {
     sessionStorage.clear();
+  });
+
+  it("keeps the drawer's own height: a one-row textarea, not a growing input", () => {
+    renderPanel(vi.fn(async () => answer("unused")));
+
+    expect(composer().tagName).toBe("TEXTAREA");
+    expect(composer()).toHaveAttribute("rows", "1");
   });
 
   it("makes a new line on Shift+Enter and sends the whole question on Enter", async () => {
